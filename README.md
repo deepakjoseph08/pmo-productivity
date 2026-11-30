@@ -25,10 +25,10 @@ Store the macro inside a standalone **Excel Add-in (`.xlam`)** and pin it to the
 ```vba
 Sub FormatCustomDate()
     On Error Resume Next
-    
+
     ' 1. Apply custom date format (e.g., 30-Nov-2026 Mon) to selected cells
     Selection.NumberFormat = "dd-mmm-yyyy ddd"
-    
+
     ' 2. Enable AutoFilter on the contiguous data table if not already active
     If Not ActiveSheet.AutoFilterMode Then
         Selection.CurrentRegion.AutoFilter
@@ -73,7 +73,7 @@ Sub ExportResourceLeavesToExcel()
     Dim includeLeave As Boolean
     Dim i As Integer, m As Integer
     Dim mStart As Date, mEnd As Date
-    
+
     choice = InputBox("Enter 1 to export ALL leaves." & vbCrLf & _
                       "Enter 2 to filter by a specific Year and Month(s).", _
                       "Select Export Option", "1")
@@ -82,30 +82,30 @@ Sub ExportResourceLeavesToExcel()
         MsgBox "Invalid choice. Please enter 1 or 2.", vbExclamation
         Exit Sub
     End If
-    
+
     If choice = "2" Then
         yrInput = InputBox("Enter the 4-digit Year (e.g., 2026):", "Select Year", Year(Date))
         If yrInput = "" Or Not IsNumeric(yrInput) Then Exit Sub
         targetYear = CInt(yrInput)
-        
+
         moInput = InputBox("Enter Month number(s) separated by commas (e.g., 11,12):", _
                            "Select Month(s)", Month(Date))
         If moInput = "" Then Exit Sub
         targetMonths = Split(moInput, ",")
     End If
-    
+
     Set xlApp = CreateObject("Excel.Application")
     xlApp.Visible = True
     Set xlBook = xlApp.Workbooks.Add
     Set xlSheet = xlBook.Sheets(1)
-    
+
     xlSheet.Cells(1, 1).Value = "Resource Name"
     xlSheet.Cells(1, 2).Value = "Leave / Exception Name"
     xlSheet.Cells(1, 3).Value = "Start Date"
     xlSheet.Cells(1, 4).Value = "Finish Date"
     xlSheet.Range("A1:D1").Font.Bold = True
     rowNum = 2
-    
+
     For Each r In ActiveProject.Resources
         If Not r Is Nothing Then
             If r.Type = pjResourceTypeWork Then
@@ -128,7 +128,7 @@ Sub ExportResourceLeavesToExcel()
                             End If
                         Next i
                     End If
-                    
+
                     If includeLeave Then
                         xlSheet.Cells(rowNum, 1).Value = r.Name
                         xlSheet.Cells(rowNum, 2).Value = ex.Name
@@ -140,7 +140,7 @@ Sub ExportResourceLeavesToExcel()
             End If
         End If
     Next r
-    
+
     xlSheet.Columns("C:D").NumberFormat = "dd-mmm-yyyy ddd"
     xlSheet.Columns("A:D").AutoFit
     MsgBox "Export complete! " & (rowNum - 2) & " leave entries exported.", vbInformation
