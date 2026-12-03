@@ -1,6 +1,110 @@
 Attribute VB_Name = "ResourceLeavesExport"
 Option Explicit
 
+'==========================================================================================
+' AGENT / DEVELOPER HANDOFF - READ BEFORE CHANGING ANYTHING IN THIS MODULE
+' Written: 03-Dec-2026. Runs inside MS Project, outputs to Excel.
+'==========================================================================================
+'
+' PURPOSE
+'   Export every leave (calendar exception) of every WORK resource in the active MS Project
+'   plan to a new Excel workbook, so a PMO can see who is on leave, when, and how many
+'   WORKING days each leave costs. Public holidays live only in MS Project's base calendar,
+'   so the working-day count MUST come from Project, not from Excel.
+'
+' WHAT THE USER ASKED FOR (decisions were made with the user - do not "fix" them)
+'   1. Date columns formatted "dd-mmm-yyyy ddd" (e.g. 28-Dec-2026 Mon) + AutoFilter on.
+'      This replaces a separate FormatCustomDate macro the user used to run by hand.
+'   2. A "Monthly View" sheet where the user picks a FROM month (B1) and TO month (B2)
+'      from dropdowns and instantly sees engineers on leave in that period.
+'      - Month picking is a live Excel dropdown, NOT an InputBox, and NOT one sheet per
+'        month. Chosen so the Project macro never needs rerunning to change month.
+'      - A leave is included if ANY day of it overlaps the period.
+'        A 28-Dec..03-Jan leave appears in both December and January.
+'      - Layout: one bold engineer row (name + total days), with that engineer's
+'        leave rows underneath (name column blank).
+'      - Days column = WORKING days inside the period (weekends + Project holidays excluded).
+'        Calendar days were rejected.
+'      - Multi-month = consecutive From/To range only. Non-consecutive month picking
+'        (checkboxes) and a month-by-month grid were offered and NOT chosen.
+'   3. Target Excel = Microsoft 365. This is a confirmed requirement, not an assumption.
+'
+' WORKBOOK THE MACRO PRODUCES
+'   Leaves        visible  1 row per leave: Resource, Leave name, Start, Finish,
+'                          Working Days Lost. Filters on.
+'   Monthly View  visible  B1 = From month, B2 = To month (dropdowns, yellow cells).
+'                          A4 = ONE spill formula that builds the whole grouped table.
+'   Lists         hidden   Month list (1st of each month, earliest leave to latest) feeding
+'                          the B1/B2 dropdowns.
+'   LeaveDays     hidden   1 row per WORKING day lost: col A = row number of the leave on
+'                          "Leaves", col D = the date. THIS IS THE JOIN KEY. Do not delete,
+'                          sort, or move columns - the A4 formula reads it live via COUNTIFS.
+'
+' WHY IT IS BUILT THIS WAY (intentional - not mistakes)
+'   * Working-day check uses the resource's BASE calendar (r.Calendar.BaseCalendar), NOT
+'     the resource calendar. The leave itself makes those days non-working on the resource
+'     calendar, so asking it would always return 0. The base calendar holds weekends +
+'     public holidays but not personal leave = "would this person have worked that day?".
+'     Fallback: ActiveProject.Calendar if BaseCalendar is unavailable.
+'   * IsBaseWorkingDay uses Application.DateDifference(day, day+1, cal) > 0
+'     (= working minutes in that day). Any working time counts as 1 full day.
+'   * Days are pre-expanded into the hidden LeaveDays sheet (one row per day) BECAUSE the
+'     From/To range is chosen later in Excel. Excel cannot see Project's holiday calendar,
+'     so Project must write the day list once; Excel then counts any range from it.
+'   * Monthly View is a single dynamic-array formula (LET / FILTER / SORT / UNIQUE /
+'     REDUCE / LAMBDA / VSTACK / HSTACK) so it recalculates when B1/B2 change. A VBA loop
+'     would need rerunning on every month change - that was explicitly rejected.
+'   * The formula is built as a VBA string (f = f & "...") and written with .Formula2,
+'     NOT .Formula. .Formula adds an implicit "@" and breaks spilling.
+'     Inside the VBA string, "" = one literal " in the Excel formula.
+'   * The trailing "))))))))" closes 8 open calls in this exact order:
+'     VSTACK, LET(g), LAMBDA, REDUCE, LET(rows), IF(SUM), IF(mEnd), outer LET.
+'     If you add/remove a wrapping function, recount and update that comment.
+'   * Overlap test: hit = (st<=mEnd)*(fn>=mStart). Multiplying = AND on TRUE/FALSE arrays.
+'   * MIN/MAX must NOT be used row-by-row inside the formula - they collapse an array to
+'     one value. Use IF(a<b,a,b) style or COUNTIFS with array criteria (as done).
+'   * Engineer-row styling is a Conditional Format rule (A filled AND B empty) on
+'     A5:E2000, because spilled ranges cannot carry their own formatting.
+'   * Dates are wrapped in INT() / CLng(Int()) everywhere to strip time portions that
+'     Project may return on Start/Finish.
+'   * Excel is late-bound (CreateObject, As Object) so no Excel reference is needed in
+'     the Project VBA editor. Named args (Type:=3, Formula1:=...) work with late binding.
+'     Constants are written as numbers with comments (3 = xlValidateList,
+'     2 = xlExpression, 0 = xlSheetHidden) because Excel constants are not available.
+'   * On Error Resume Next is used ONLY around .Formula2 (to show a friendly message in
+'     A4 on non-365 Excel) and inside GetBaseCalendar. Everything else goes to Fail:.
+'     Do not add blanket On Error Resume Next.
+'
+' TESTED vs NOT TESTED (as of 03-Dec-2026)
+'   TESTED in real Excel 365 (via PowerShell COM, with sample data, holidays 25-Dec, 1-Jan):
+'     the A4 formula - single month, Dec->Jan cross-month split, Jan->Mar, empty period,
+'     and To-before-From message. All results matched hand-calculated expectations.
+'   NOT TESTED by the assistant (no MS Project available): r.Calendar.BaseCalendar,
+'     Application.DateDifference, iterating Calendar.Exceptions. An earlier version ran
+'     successfully in Project, but the working-day logic was added after that and must
+'     be spot-checked against a leave spanning a public holiday.
+'
+' KNOWN LIMITATIONS (accepted, not bugs - ask the user before "fixing")
+'   - Recurring exceptions (e.g. every Friday) are treated as every day Start..Finish.
+'   - Partial working days on the base calendar count as 1 full day.
+'   - Engineers with a personal non-standard work week are judged by the base calendar.
+'   - Excel 2021 perpetual / 2019 lack VSTACK/REDUCE -> A4 shows an error message.
+'   - Formatting/conditional format covers rows 5..2000 of Monthly View.
+'   - Same leave name appearing in "Leaves" is fine; join is by row number, not name.
+'
+' RULES FOR THE NEXT AGENT
+'   1. Do not change the user's choices listed above without asking the user first.
+'   2. Do not replace the spill formula with a VBA loop, an InputBox, or pivot tables.
+'   3. Keep LeaveDays.col A = Leaves row number. Anything that reorders Leaves after the
+'      day loop breaks the join (e.g. sorting Leaves in VBA). AutoFilter is safe.
+'   4. When editing the formula string, test it in Excel 365 before claiming it works.
+'      Paste the built string into a cell, or rebuild it via COM, and check each case:
+'      one month, cross-month, empty period, To < From.
+'   5. When pasting this module into the VBA editor, skip the first line
+'      "Attribute VB_Name = ..." (only valid when using File > Import File).
+'   6. Store in ProjectGlobal (Global.MPT) to make it available to every plan.
+'==========================================================================================
+
 ' Exports work-resource calendar exceptions (leaves) from the active MS Project
 ' plan into a new Excel workbook:
 '   "Leaves"       - every leave; dates formatted dd-mmm-yyyy ddd; filters on;
