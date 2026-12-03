@@ -1,0 +1,554 @@
+<title>Leave Export Macro, Explained</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column (a "lesson" track) with wide figures that break out to a broader measure. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #1c2430;
+  --muted: #5b6676;
+  --line: #d9dee6;
+  --accent: #0f7b6c;        /* counted working day / "hit" */
+  --accent-soft: #d7efe9;
+  --pick: #b7791f;          /* the From/To month pick (echoes the yellow dropdown cells) */
+  --pick-soft: #fdf1d6;
+  --off: #c3cad4;           /* weekend / holiday */
+  --off-soft: #eceff3;
+  --code-bg: #eef1f5;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2d3540;
+    --accent: #3cc3ad; --accent-soft: #173a35; --pick: #e2a74a; --pick-soft: #3a2e17;
+    --off: #4a5462; --off-soft: #232a34; --code-bg: #212833; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2d3540;
+  --accent: #3cc3ad; --accent-soft: #173a35; --pick: #e2a74a; --pick-soft: #3a2e17;
+  --off: #4a5462; --off-soft: #232a34; --code-bg: #212833; color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2.5rem 4rem;
+}
+.wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 3.5rem; }
+.prose { max-width: 66ch; }
+
+header { display: grid; gap: .75rem; }
+.eyebrow { font-family: var(--font-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.08; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+h3 { font-size: 1rem; font-weight: 600; margin: 0; }
+p { margin: 0; }
+.lede { font-size: 1.12rem; color: var(--muted); max-width: 60ch; }
+
+section { display: grid; gap: 1.25rem; }
+.step-tag { font-family: var(--font-mono); font-size: .8rem; color: var(--accent); font-weight: 500; }
+
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+:not(pre) > code { background: var(--code-bg); padding: .08em .35em; border-radius: 4px; }
+pre {
+  margin: 0; background: var(--code-bg); border-radius: 8px; padding: 1rem 1.1rem;
+  overflow-x: auto; font-family: var(--font-mono); font-size: .84rem; line-height: 1.55;
+}
+pre .c { color: var(--muted); }
+pre .k { color: var(--accent); font-weight: 500; }
+pre .h { background: var(--pick-soft); border-radius: 3px; }
+.file-ref { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
+
+figure { margin: 0; display: grid; gap: .6rem; }
+figcaption { font-size: .9rem; color: var(--muted); max-width: 70ch; }
+.fig-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+svg { display: block; max-width: 100%; height: auto; }
+.fig-scroll svg { min-width: 640px; }
+
+/* Nested loops */
+.loop { border: 1.5px solid var(--line); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .7rem; background: var(--surface); min-width: 0; }
+.loop .loop { background: var(--bg); }
+.loop .loop .loop { background: var(--surface); border-color: var(--accent); }
+.loop-head { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; justify-content: space-between; }
+.loop-head code { background: none; padding: 0; font-weight: 500; }
+.writes { font-size: .85rem; color: var(--muted); }
+.writes b { color: var(--ink); font-weight: 600; }
+
+/* Day strip */
+.strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.day { border-radius: 8px; padding: .6rem .5rem; text-align: center; display: grid; gap: .15rem; border: 1.5px solid var(--line); background: var(--surface); }
+.day .dow { font-family: var(--font-mono); font-size: .75rem; color: var(--muted); }
+.day .dnum { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1; }
+.day .why { font-size: .75rem; }
+.day.work { border-color: var(--accent); background: var(--accent-soft); }
+.day.work .why { color: var(--accent); font-weight: 600; }
+.day.off { background: var(--off-soft); border-style: dashed; }
+.day.off .dnum { color: var(--muted); }
+.day.off .why { color: var(--muted); }
+.cal-rows { display: grid; gap: .4rem; }
+.cal-row { display: grid; grid-template-columns: 9.5rem 1fr; gap: .75rem; align-items: center; }
+.cal-row > span { font-size: .85rem; color: var(--muted); }
+.cal-row .strip .day { padding: .35rem; }
+@media (max-width: 560px) { .cal-row { grid-template-columns: 1fr; gap: .3rem; } }
+
+/* Linked tables */
+.twin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 640px) { .twin { grid-template-columns: 1fr; } }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.sheet-title { font-family: var(--font-mono); font-size: .78rem; padding: .5rem .75rem; border-bottom: 1px solid var(--line); color: var(--muted); display: flex; justify-content: space-between; gap: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .35rem .75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 600; font-size: .78rem; color: var(--muted); }
+tr:last-child td { border-bottom: none; }
+td.num { text-align: right; }
+.rownum { font-family: var(--font-mono); color: var(--muted); width: 2.5rem; }
+.pickable tbody tr { cursor: pointer; }
+.pickable tbody tr:hover td { background: var(--off-soft); }
+.pickable tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+tr.lit td { background: var(--accent-soft) !important; }
+tr.dim td { opacity: .45; }
+
+/* Explorer */
+.explorer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem; display: grid; gap: 1rem; }
+.controls { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+.controls label { display: grid; gap: .25rem; font-size: .8rem; font-weight: 600; }
+select {
+  font: inherit; font-size: .95rem; padding: .4rem .6rem; border-radius: 6px;
+  border: 1.5px solid var(--pick); background: var(--pick-soft); color: var(--ink); min-width: 8.5rem;
+}
+select:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+.formula-live { font-family: var(--font-mono); font-size: .82rem; color: var(--muted); }
+.formula-live b { color: var(--ink); font-weight: 500; }
+.msg { padding: .7rem .9rem; border-radius: 8px; background: var(--pick-soft); font-size: .9rem; }
+.example-note { font-size: .78rem; color: var(--muted); }
+tr.grp td { background: var(--accent-soft); font-weight: 600; }
+tr.hdr td { background: var(--off-soft); font-weight: 600; font-size: .8rem; }
+
+/* Pipeline */
+.pipe { display: grid; gap: .6rem; counter-reset: p; }
+.pipe-step { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1rem; align-items: start; padding: .75rem .9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.pipe-step code.fn { font-weight: 500; color: var(--accent); background: none; padding: 0; font-size: .9rem; }
+.pipe-step p { font-size: .92rem; }
+@media (max-width: 560px) { .pipe-step { grid-template-columns: 1fr; gap: .3rem; } }
+
+.stack { display: grid; gap: .25rem; font-family: var(--font-mono); font-size: .78rem; }
+.stack div { padding: .25rem .5rem; border-radius: 4px; background: var(--off-soft); }
+.stack .g { background: var(--accent-soft); font-weight: 500; }
+.stack .l { margin-left: 1.25rem; }
+.reduce-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+@media (max-width: 640px) { .reduce-grid { grid-template-columns: 1fr; } }
+.reduce-grid h3 { font-family: var(--font-mono); font-size: .78rem; font-weight: 500; color: var(--muted); margin-bottom: .35rem; }
+
+/* Quiz */
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; }
+details + details { margin-top: .6rem; }
+summary { cursor: pointer; font-weight: 600; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+details p { margin-top: .6rem; font-size: .93rem; }
+
+.legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-size: .8rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
+.legend .lg-hit::before { background: var(--accent); }
+.legend .lg-miss::before { background: var(--off); }
+.legend .lg-win::before { background: var(--pick-soft); border: 1.5px solid var(--pick); }
+
+@media (prefers-reduced-motion: no-preference) {
+  tr td { transition: background-color .15s, opacity .15s; }
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">MS Project VBA · ExportResourceLeavesToExcel</div>
+  <h1>How the leave export works</h1>
+  <p class="lede">A visual walk-through of the macro: what it reads from MS Project, how it decides which leave days count, and how one Excel formula builds the Monthly View from your From/To pick.</p>
+</header>
+
+<!-- ============ BIG PICTURE ============ -->
+<section>
+  <div class="step-tag">The big picture</div>
+  <h2>One run, four sheets</h2>
+  <p class="prose">The macro runs once inside MS Project, copies the data out, and from then on Excel does the rest. Two of the four sheets are hidden helpers. You never look at them, but the Monthly View depends on both.</p>
+  <figure>
+    <div class="fig-scroll">
+      <svg viewBox="0 0 760 330" role="img" aria-label="Data flow: MS Project's leave exceptions become rows on the Leaves sheet; the base calendar filters days into the hidden LeaveDays sheet; Leaves, LeaveDays and the hidden Lists sheet all feed the Monthly View formula." font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="12">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <g style="color: var(--ink)">
+          <!-- MS Project group -->
+          <rect x="16" y="20" width="220" height="290" rx="12" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="32" y="44" font-weight="600" fill="var(--muted)" font-size="11" letter-spacing="1">MS PROJECT (runs once)</text>
+          <rect x="36" y="64" width="180" height="48" rx="8" fill="var(--surface)" stroke="currentColor"/>
+          <text x="126" y="85" text-anchor="middle" fill="currentColor" font-weight="600">Resources</text>
+          <text x="126" y="101" text-anchor="middle" fill="var(--muted)" font-size="11">work type only</text>
+          <rect x="36" y="140" width="180" height="48" rx="8" fill="var(--surface)" stroke="currentColor"/>
+          <text x="126" y="161" text-anchor="middle" fill="currentColor" font-weight="600">Calendar.Exceptions</text>
+          <text x="126" y="177" text-anchor="middle" fill="var(--muted)" font-size="11">each leave</text>
+          <rect x="36" y="232" width="180" height="48" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="126" y="253" text-anchor="middle" fill="currentColor" font-weight="600">Base calendar</text>
+          <text x="126" y="269" text-anchor="middle" fill="var(--muted)" font-size="11">weekends + holidays</text>
+          <line x1="126" y1="112" x2="126" y2="138" stroke="currentColor" marker-end="url(#ah)"/>
+
+          <!-- Excel group -->
+          <rect x="290" y="20" width="454" height="290" rx="12" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="306" y="44" font-weight="600" fill="var(--muted)" font-size="11" letter-spacing="1">EXCEL WORKBOOK (live)</text>
+
+          <rect x="316" y="64" width="170" height="52" rx="8" fill="var(--surface)" stroke="currentColor"/>
+          <text x="401" y="86" text-anchor="middle" fill="currentColor" font-weight="600">Leaves</text>
+          <text x="401" y="103" text-anchor="middle" fill="var(--muted)" font-size="11">1 row per leave</text>
+
+          <rect x="316" y="160" width="170" height="52" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="401" y="182" text-anchor="middle" fill="currentColor" font-weight="600">LeaveDays (hidden)</text>
+          <text x="401" y="199" text-anchor="middle" fill="var(--muted)" font-size="11">1 row per working day</text>
+
+          <rect x="316" y="250" width="170" height="44" rx="8" fill="var(--surface)" stroke="currentColor" stroke-dasharray="4 3"/>
+          <text x="401" y="268" text-anchor="middle" fill="currentColor" font-weight="600">Lists (hidden)</text>
+          <text x="401" y="284" text-anchor="middle" fill="var(--muted)" font-size="11">Dec-2026, Jan-2027 …</text>
+
+          <rect x="570" y="120" width="156" height="110" rx="10" fill="var(--pick-soft)" stroke="var(--pick)" stroke-width="1.5"/>
+          <text x="648" y="146" text-anchor="middle" fill="currentColor" font-weight="600">Monthly View</text>
+          <text x="648" y="166" text-anchor="middle" fill="var(--muted)" font-size="11">B1 From · B2 To</text>
+          <text x="648" y="184" text-anchor="middle" fill="var(--muted)" font-size="11">A4 = one spill</text>
+          <text x="648" y="200" text-anchor="middle" fill="var(--muted)" font-size="11">formula</text>
+
+          <!-- arrows -->
+          <path d="M216,164 C262,164 270,90 314,90" fill="none" stroke="currentColor" marker-end="url(#ah)"/>
+          <text x="244" y="112" fill="currentColor" font-size="11">writes</text>
+          <path d="M216,256 C262,256 270,186 314,186" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#ah)" style="color: var(--accent)"/>
+          <text x="236" y="232" fill="var(--accent)" font-size="11">keeps working</text>
+          <text x="236" y="246" fill="var(--accent)" font-size="11">days only</text>
+          <line x1="401" y1="116" x2="401" y2="158" stroke="currentColor" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+          <text x="408" y="142" fill="var(--muted)" font-size="11">row # link</text>
+          <path d="M486,90 C530,90 530,140 568,140" fill="none" stroke="currentColor" marker-end="url(#ah)"/>
+          <text x="500" y="84" fill="currentColor" font-size="11">FILTER</text>
+          <path d="M486,186 L568,186" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#ah)" style="color: var(--accent)"/>
+          <text x="494" y="180" fill="var(--accent)" font-size="11">COUNTIFS</text>
+          <path d="M486,272 C530,272 530,214 568,214" fill="none" stroke="var(--pick)" marker-end="url(#ah)" style="color: var(--pick)"/>
+          <text x="500" y="290" fill="var(--pick)" font-size="11">dropdown</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>Everything left of the dashed line happens once, when you run the macro. Everything right of it is live: change B1 or B2 and the Monthly View recalculates from the three sheets feeding it.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ STEP 1: LOOPS ============ -->
+<section>
+  <div class="step-tag">Step 1 · Reading MS Project</div>
+  <h2>Three loops, one inside the other</h2>
+  <p class="prose">The heart of the macro is three nested loops. The outer one visits every resource, the middle one visits each leave on that resource's calendar, and the inner one walks the leave one day at a time.</p>
+  <div class="loop">
+    <div class="loop-head"><code>For Each r In ActiveProject.Resources</code><span class="writes">skips cost/material resources with <code>r.Type = pjResourceTypeWork</code></span></div>
+    <div class="loop">
+      <div class="loop-head"><code>For Each ex In r.Calendar.Exceptions</code><span class="writes">writes <b>1 row</b> to <b>Leaves</b></span></div>
+      <div class="loop">
+        <div class="loop-head"><code>For d = Int(ex.Start) To Int(ex.Finish)</code><span class="writes">if a working day: <b>1 row</b> to <b>LeaveDays</b></span></div>
+      </div>
+      <div class="writes">after the day loop: <b>Working Days Lost</b> = how many days passed the check</div>
+    </div>
+  </div>
+  <pre><span class="k">For</span> d = CLng(Int(ex.Start)) <span class="k">To</span> CLng(Int(ex.Finish))
+    <span class="k">If</span> <span class="h">IsBaseWorkingDay(baseCal, CDate(d))</span> <span class="k">Then</span>
+        xlDays.Cells(dayRow, 1).Value = rowNum   <span class="c">' the link back to Leaves</span>
+        xlDays.Cells(dayRow, 4).Value = CDate(d)
+        dayRow = dayRow + 1
+        leaveDays = leaveDays + 1
+    <span class="k">End If</span>
+<span class="k">Next</span> d</pre>
+  <p class="prose">Why <code>CLng(Int(...))</code>? Excel and VBA store a date as a number of days, with the time as the fraction after the decimal point. <code>Int</code> drops the time, so 28-Dec 17:00 becomes plain 28-Dec. Then <code>d</code> can count up one whole day at a time.</p>
+</section>
+
+<!-- ============ STEP 2: WORKING DAY ============ -->
+<section>
+  <div class="step-tag">Step 2 · Which days count</div>
+  <h2>Ask the base calendar, not the engineer's</h2>
+  <p class="prose">Take a leave from Thursday 24-Dec to Monday 28-Dec. It covers five calendar days, but how many working days does it cost? The macro checks each day against two calendars:</p>
+  <div class="cal-rows">
+    <div class="cal-row">
+      <span>Engineer's own calendar</span>
+      <div class="strip">
+        <div class="day off"><span class="dow">Thu</span><span class="dnum">24</span><span class="why">leave</span></div>
+        <div class="day off"><span class="dow">Fri</span><span class="dnum">25</span><span class="why">leave</span></div>
+        <div class="day off"><span class="dow">Sat</span><span class="dnum">26</span><span class="why">leave</span></div>
+        <div class="day off"><span class="dow">Sun</span><span class="dnum">27</span><span class="why">leave</span></div>
+        <div class="day off"><span class="dow">Mon</span><span class="dnum">28</span><span class="why">leave</span></div>
+      </div>
+    </div>
+    <div class="cal-row">
+      <span>Base calendar ("Standard")</span>
+      <div class="strip">
+        <div class="day work"><span class="dow">Thu</span><span class="dnum">24</span><span class="why">working ✓</span></div>
+        <div class="day off"><span class="dow">Fri</span><span class="dnum">25</span><span class="why">holiday</span></div>
+        <div class="day off"><span class="dow">Sat</span><span class="dnum">26</span><span class="why">weekend</span></div>
+        <div class="day off"><span class="dow">Sun</span><span class="dnum">27</span><span class="why">weekend</span></div>
+        <div class="day work"><span class="dow">Mon</span><span class="dnum">28</span><span class="why">working ✓</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="prose">On the engineer's own calendar every one of those days is already non-working, because that is exactly what the leave does. Asking it "was this a working day?" always gives <em>no</em>. The <strong>base calendar</strong> is the company-wide one that the engineer's calendar inherits from. It knows about weekends and public holidays but not about personal leave, so it answers the real question: would this person have been working? Here the answer is <strong>2 working days</strong>.</p>
+  <pre><span class="k">Private Function</span> IsBaseWorkingDay(cal <span class="k">As</span> Calendar, dayDate <span class="k">As</span> Date) <span class="k">As</span> Boolean
+    IsBaseWorkingDay = (<span class="h">Application.DateDifference(dayDate, dayDate + 1, cal)</span> &gt; 0)
+<span class="k">End Function</span></pre>
+  <p class="prose"><code>DateDifference</code> returns the number of <em>working minutes</em> between two moments on a calendar. From midnight to the next midnight that is 480 on a normal 8-hour day and 0 on a weekend or holiday. So "more than 0 minutes" means "working day".</p>
+</section>
+
+<!-- ============ STEP 3: LINK ============ -->
+<section>
+  <div class="step-tag">Step 3 · The hidden link</div>
+  <h2>Each lost day remembers which leave it came from</h2>
+  <p class="prose">Every row on LeaveDays stores the <strong>row number</strong> of its leave on the Leaves sheet. That number is the only thing joining the two sheets. Click a leave to see its days.</p>
+  <div class="twin">
+    <div class="sheet">
+      <div class="sheet-title"><span>Leaves</span><span>click a row</span></div>
+      <table class="pickable" id="leavesTbl">
+        <thead><tr><th class="rownum">row</th><th>Resource</th><th>Leave</th><th class="num">Days lost</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="sheet">
+      <div class="sheet-title"><span>LeaveDays (hidden)</span><span id="ldCount"></span></div>
+      <table id="daysTbl">
+        <thead><tr><th>Leaves row</th><th>Working day</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <p class="example-note">Example data: the same made-up leaves used to test the macro, with 25-Dec and 1-Jan as public holidays.</p>
+</section>
+
+<!-- ============ STEP 4: EXPLORER ============ -->
+<section>
+  <div class="step-tag">Step 4 · From / To and the overlap test</div>
+  <h2>Which leaves land in your period?</h2>
+  <p class="prose">A leave belongs in the view if <em>any part</em> of it touches the period. That takes only two comparisons: the leave must start on or before the period ends, and finish on or after the period starts.</p>
+  <pre>hit, (st &lt;= mEnd) * (fn &gt;= mStart)      <span class="c">' 1 × 1 = 1 means "show it"; any 0 hides it</span></pre>
+  <p class="prose">Multiplying works like AND: TRUE counts as 1 and FALSE as 0, so the product is 1 only when both are true. Try it below. The bars are leaves and the shaded band is your period.</p>
+
+  <div class="explorer">
+    <div class="controls">
+      <label for="fromSel">From month (B1)<select id="fromSel"></select></label>
+      <label for="toSel">To month (B2)<select id="toSel"></select></label>
+      <div class="formula-live" id="liveVals"></div>
+    </div>
+    <div class="legend"><span class="lg-win">your period</span><span class="lg-hit">hit = 1 (shown)</span><span class="lg-miss">hit = 0 (hidden)</span></div>
+    <div class="fig-scroll" style="padding:.5rem">
+      <svg id="timeline" viewBox="0 0 720 210" role="img" aria-label="Timeline of example leaves from December 2026 to March 2027, with the selected period shaded."></svg>
+    </div>
+    <div id="resultMsg" class="msg" hidden></div>
+    <div class="sheet" id="resultSheet">
+      <div class="sheet-title"><span>Monthly View: what A4 spills</span><span id="resultTotal"></span></div>
+      <table id="resultTbl"><tbody></tbody></table>
+    </div>
+    <p class="example-note">Example data only. Evan's February leave was added so you can see a leave fall outside the period.</p>
+  </div>
+</section>
+
+<!-- ============ STEP 5: FORMULA ============ -->
+<section>
+  <div class="step-tag">Step 5 · The spill formula in A4</div>
+  <h2>One formula, read as a pipeline</h2>
+  <p class="prose">The macro builds one long formula as text and puts it into A4 with <code>.Formula2</code>. It looks scary on one line, but <code>LET</code> lets it name each step, so it reads top to bottom like a recipe:</p>
+  <div class="pipe">
+    <div class="pipe-step"><code class="fn">mStart, mEnd</code><p>The period. <code>mStart</code> is B1 (always the 1st of a month). <code>mEnd</code> is <code>EOMONTH(B2,0)</code>, the last day of the To month.</p></div>
+    <div class="pipe-step"><code class="fn">data, nm, lv, st, fn</code><p>The Leaves sheet, split into columns: name, leave name, start, finish. <code>INT</code> drops the time from the dates.</p></div>
+    <div class="pipe-step"><code class="fn">days</code><p><code>COUNTIFS</code> on LeaveDays: for each leave row, count its working days between <code>mStart</code> and <code>mEnd</code>. Passing all row numbers at once returns one count per leave.</p></div>
+    <div class="pipe-step"><code class="fn">hit</code><p>The overlap test from Step 4: 1 or 0 for every leave.</p></div>
+    <div class="pipe-step"><code class="fn">IF … IF …</code><p>Two guard checks first: "To before From" gives a message, and "no hits" gives a message. Only then does it build the table.</p></div>
+    <div class="pipe-step"><code class="fn">rows</code><p><code>FILTER</code> keeps the hit leaves, <code>HSTACK</code> glues the 5 columns side by side, <code>SORT … {1,3}</code> orders by name, then start date.</p></div>
+    <div class="pipe-step"><code class="fn">names</code><p><code>UNIQUE</code> gives each engineer once: these become the bold group rows.</p></div>
+    <div class="pipe-step"><code class="fn">REDUCE</code><p>Loops over <code>names</code>, starting with the header row. For each engineer it stacks (<code>VSTACK</code>) a total row plus their leave rows under what it has so far.</p></div>
+  </div>
+
+  <h3>REDUCE, frame by frame (Dec → Dec)</h3>
+  <div class="reduce-grid">
+    <div>
+      <h3>start: acc = header</h3>
+      <div class="stack"><div>Engineer | Leave | … | Days</div></div>
+    </div>
+    <div>
+      <h3>after n = "Anna"</h3>
+      <div class="stack">
+        <div>Engineer | Leave | … | Days</div>
+        <div class="g">Anna · · · 4</div>
+        <div class="l">Dec Leav · 4</div>
+      </div>
+    </div>
+    <div>
+      <h3>after n = "Ben"</h3>
+      <div class="stack">
+        <div>Engineer | Leave | … | Days</div>
+        <div class="g">Anna · · · 4</div>
+        <div class="l">Dec Leav · 4</div>
+        <div class="g">Ben · · · 2</div>
+        <div class="l">Tentative · 2</div>
+      </div>
+    </div>
+  </div>
+  <p class="prose">…and so on for every engineer. The final <code>acc</code> is what spills down from A4. A conditional-formatting rule ("column A filled, column B empty") then colours the engineer rows, because a spill can't carry formatting with it.</p>
+  <pre>HSTACK(n, "", "", "", SUM(INDEX(g,,5)))             <span class="c">' the engineer row: name + total</span>
+HSTACK(IF(SEQUENCE(ROWS(g)), ""), DROP(g,,1))       <span class="c">' leave rows: blank name, then the rest</span></pre>
+  <p class="prose"><code>IF(SEQUENCE(ROWS(g)), "")</code> is a trick to make a column of blanks exactly as tall as that engineer's leave list. <code>DROP(g,,1)</code> removes the name column so it isn't repeated on every leave row.</p>
+</section>
+
+<!-- ============ QUIZ ============ -->
+<section>
+  <div class="step-tag">Check yourself</div>
+  <h2>Three questions</h2>
+  <div>
+    <details>
+      <summary>An engineer is on leave Mon 4-Jan to Fri 8-Jan, and Wed 6-Jan is a public holiday. What does Working Days Lost show?</summary>
+      <p><strong>4.</strong> The day loop visits 5 days. The base calendar says 6-Jan has 0 working minutes, so only 4 days get a row on LeaveDays.</p>
+    </details>
+    <details>
+      <summary>You pick From = Jan, To = Jan. A leave runs 30-Dec to 5-Jan. Does it show? With how many days?</summary>
+      <p><strong>Yes, with 2 days.</strong> The overlap test passes (starts before 31-Jan, finishes after 1-Jan). <code>COUNTIFS</code> then counts only its LeaveDays rows dated 1–31 Jan: 4-Jan and 5-Jan (1-Jan is a holiday, and 2-3 Jan are a weekend).</p>
+    </details>
+    <details>
+      <summary>Why does the macro hide LeaveDays instead of deleting it after use?</summary>
+      <p>Because the A4 formula reads it <em>live</em>. Every time you change B1 or B2, <code>COUNTIFS</code> recounts from LeaveDays. Delete it and every count becomes <code>#REF!</code>.</p>
+    </details>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  // ---- Example data (same as the Excel test) ----
+  const HOLIDAYS = ["2026-12-25", "2027-01-01"];
+  const LEAVES = [
+    { row: 2, n: "Anna", lv: "Dec Leav",    s: "2026-12-28", f: "2026-12-31" },
+    { row: 3, n: "Ben", lv: "Tentative",   s: "2026-12-28", f: "2026-12-29" },
+    { row: 4, n: "Carlos",    lv: "Cross-month", s: "2026-12-30", f: "2027-01-05" },
+    { row: 5, n: "Dana",    lv: "Xmas",        s: "2026-12-24", f: "2026-12-28" },
+    { row: 6, n: "Evan",   lv: "Feb Leave",   s: "2027-02-08", f: "2027-02-10" }
+  ];
+  const MONTHS = ["2026-12", "2027-01", "2027-02", "2027-03"];
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+  const day = iso => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+  const iso = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const fmt = n => { const d = new Date(n * 864e5); return String(d.getUTCDate()).padStart(2, "0") + "-" + MON[d.getUTCMonth()] + " " + DOW[d.getUTCDay()]; };
+  const monthLabel = ym => { const [y, m] = ym.split("-").map(Number); return MON[m - 1] + "-" + y; };
+  const monthStart = ym => day(ym + "-01");
+  const monthEnd = ym => { const [y, m] = ym.split("-").map(Number); return Date.UTC(y, m, 0) / 864e5; };
+  const isWorking = n => { const w = new Date(n * 864e5).getUTCDay(); return w !== 0 && w !== 6 && !HOLIDAYS.includes(iso(n)); };
+
+  // Build LeaveDays exactly like the VBA day loop does
+  const LEAVEDAYS = [];
+  LEAVES.forEach(L => {
+    L.st = day(L.s); L.fn = day(L.f); L.lost = 0;
+    for (let d = L.st; d <= L.fn; d++) if (isWorking(d)) { LEAVEDAYS.push({ row: L.row, d }); L.lost++; }
+  });
+
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+  // ---- Step 3: linked tables ----
+  const lt = document.querySelector("#leavesTbl tbody");
+  const dt = document.querySelector("#daysTbl tbody");
+  LEAVES.forEach(L => {
+    const tr = document.createElement("tr");
+    tr.tabIndex = 0; tr.dataset.row = L.row;
+    tr.append(el("td", L.row, "rownum"), el("td", L.n), el("td", L.lv), el("td", L.lost, "num"));
+    lt.append(tr);
+  });
+  LEAVEDAYS.forEach(x => {
+    const tr = document.createElement("tr"); tr.dataset.row = x.row;
+    tr.append(el("td", x.row, "rownum"), el("td", fmt(x.d)));
+    dt.append(tr);
+  });
+  function pick(row) {
+    lt.querySelectorAll("tr").forEach(tr => tr.classList.toggle("lit", tr.dataset.row === row));
+    let c = 0;
+    dt.querySelectorAll("tr").forEach(tr => { const on = tr.dataset.row === row; tr.classList.toggle("lit", on); tr.classList.toggle("dim", !on); if (on) c++; });
+    document.getElementById("ldCount").textContent = c + " row" + (c === 1 ? "" : "s") + " with Leaves row = " + row;
+  }
+  lt.addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) pick(tr.dataset.row); });
+  lt.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset.row) { e.preventDefault(); pick(e.target.dataset.row); } });
+  pick("5");
+
+  // ---- Step 4: explorer ----
+  const fromSel = document.getElementById("fromSel"), toSel = document.getElementById("toSel");
+  MONTHS.forEach(m => { fromSel.append(new Option(monthLabel(m), m)); toSel.append(new Option(monthLabel(m), m)); });
+  fromSel.value = "2026-12"; toSel.value = "2026-12";
+
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("timeline");
+  const T0 = day("2026-12-01"), T1 = day("2027-03-31") + 1;
+  const X0 = 110, X1 = 700, ROW0 = 44, ROWH = 30;
+  const x = n => X0 + (n - T0) * (X1 - X0) / (T1 - T0);
+  const s = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+  function render() {
+    const mStart = monthStart(fromSel.value), mEnd = monthEnd(toSel.value);
+    document.getElementById("liveVals").innerHTML =
+      "mStart = <b>" + fmt(mStart) + "</b> · mEnd = EOMONTH(B2,0) = <b>" + fmt(mEnd) + "</b>";
+
+    // timeline
+    svg.replaceChildren();
+    svg.setAttribute("font-family", "IBM Plex Sans, Segoe UI, sans-serif");
+    svg.setAttribute("font-size", "12");
+    if (mEnd >= mStart) {
+      svg.append(s("rect", { x: x(mStart), y: 22, width: x(mEnd + 1) - x(mStart), height: ROW0 + LEAVES.length * ROWH - 22, fill: "var(--pick-soft)", stroke: "var(--pick)", "stroke-width": 1.5, rx: 4 }));
+    }
+    MONTHS.forEach(m => {
+      const a = monthStart(m);
+      svg.append(s("line", { x1: x(a), y1: 22, x2: x(a), y2: ROW0 + LEAVES.length * ROWH, stroke: "var(--line)" }));
+      svg.append(s("text", { x: x(a) + 4, y: 16, fill: "var(--muted)", "font-size": 11 }, monthLabel(m)));
+    });
+    LEAVES.forEach((L, i) => {
+      const y = ROW0 + i * ROWH;
+      const hit = (L.st <= mEnd && L.fn >= mStart) ? 1 : 0;
+      svg.append(s("text", { x: 8, y: y + 4, fill: "var(--ink)", "dominant-baseline": "middle" }, L.n));
+      const bx = x(L.st), bw = Math.max(6, x(L.fn + 1) - x(L.st));
+      svg.append(s("rect", { x: bx, y: y - 7, width: bw, height: 16, rx: 3, fill: hit ? "var(--accent)" : "var(--off)" }));
+      svg.append(s("text", { x: bx + bw + 6, y: y + 4, fill: hit ? "var(--accent)" : "var(--muted)", "font-size": 11, "dominant-baseline": "middle", "font-family": "IBM Plex Mono, monospace" }, "hit=" + hit));
+    });
+
+    // result
+    const msg = document.getElementById("resultMsg"), sheet = document.getElementById("resultSheet");
+    const tb = document.querySelector("#resultTbl tbody"); tb.replaceChildren();
+    const showMsg = t => { msg.textContent = t; msg.hidden = false; sheet.hidden = true; };
+    if (mEnd < mStart) return showMsg("To month is before From month - pick again");
+    const rows = LEAVES.filter(L => L.st <= mEnd && L.fn >= mStart).map(L => ({
+      ...L, days: LEAVEDAYS.filter(d => d.row === L.row && d.d >= mStart && d.d <= mEnd).length
+    })).sort((a, b) => a.n.localeCompare(b.n) || a.st - b.st);
+    if (!rows.length) return showMsg("No leaves in this period");
+    msg.hidden = true; sheet.hidden = false;
+
+    const hdr = document.createElement("tr"); hdr.className = "hdr";
+    ["Engineer", "Leave / Exception", "Start Date", "Finish Date", "Working Days in Period"].forEach(h => hdr.append(el("td", h)));
+    tb.append(hdr);
+    let total = 0;
+    [...new Set(rows.map(r => r.n))].forEach(name => {
+      const g = rows.filter(r => r.n === name);
+      const sum = g.reduce((a, r) => a + r.days, 0); total += sum;
+      const gr = document.createElement("tr"); gr.className = "grp";
+      gr.append(el("td", name), el("td", ""), el("td", ""), el("td", ""), el("td", sum, "num"));
+      tb.append(gr);
+      g.forEach(r => {
+        const tr = document.createElement("tr");
+        tr.append(el("td", ""), el("td", r.lv), el("td", fmt(r.st)), el("td", fmt(r.fn)), el("td", r.days, "num"));
+        tb.append(tr);
+      });
+    });
+    document.getElementById("resultTotal").textContent = total + " working days in period";
+  }
+  fromSel.addEventListener("change", render);
+  toSel.addEventListener("change", render);
+  render();
+})();
+</script>

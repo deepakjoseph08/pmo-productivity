@@ -8,6 +8,7 @@ A collection of lightweight, practical VBA macros designed to eliminate repetiti
 | :--- | :--- | :--- |
 | **Excel** | [`excel/FormatCustomDate.bas`](excel/FormatCustomDate.bas) | Applies `dd-mmm-yyyy ddd` date formatting to selected cells and enables AutoFilter on the active table. Packaged as a global `.xlam` add-in. |
 | **MS Project** | [`ms-project/ExportResourceLeaves.bas`](ms-project/ExportResourceLeaves.bas) | Extracts resource calendar leave exceptions from MS Project into a clean Excel report (with options for all leaves or specific year/month filters). |
+| **MS Project** | [`ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/) | Enhanced leave export: working days lost per leave (respects the base calendar's weekends and public holidays) and a live **From / To month** resource-availability view in Excel 365. |
 
 ---
 
@@ -151,3 +152,27 @@ End Sub
 1. Open your schedule in **MS Project Desktop** and press **`Alt + F11`**.
 2. Click **Insert > Module** and paste the code above.
 3. Press **`F5`** (or run via **View > Macros**) to generate the Excel report.
+
+---
+
+## 3. MS Project: Export Leaves with Excel Enhancements & Resource Availability
+
+Folder: [`ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/)
+
+An enhanced version of the export above. One run in MS Project builds a workbook you can keep re-using:
+
+| Sheet | What it shows |
+| :--- | :--- |
+| **Leaves** | Every leave with `dd-mmm-yyyy ddd` dates, AutoFilter, and **Working Days Lost** (weekends and public holidays from the resource's *base calendar* are excluded). |
+| **Monthly View** | Pick a **From** month (B1) and **To** month (B2) from dropdowns. A single live formula lists every engineer on leave in that period, grouped by engineer, with working days in the period. No need to rerun the macro. |
+| *Lists*, *LeaveDays* | Hidden helper sheets that feed the dropdowns and the day counts. Don't delete them. |
+
+**Files**
+* [`ExportResourceLeavesToExcel.bas`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/ExportResourceLeavesToExcel.bas): the macro.
+* [`leave-export-explained.html`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/leave-export-explained.html): a visual walk-through of how the code works. Download it and open it in a browser; it uses example names only.
+
+**Requirements:** MS Project Desktop, and **Excel for Microsoft 365** (the Monthly View uses `LET`, `FILTER`, `REDUCE`, `LAMBDA`, `VSTACK`, `HSTACK`).
+
+**Setup:** in MS Project press **`Alt + F11`**, then either **File > Import File...** and pick the `.bas`, or **Insert > Module** and paste the code *without* the first `Attribute VB_Name` line. Put it in **ProjectGlobal (Global.MPT)** to use it in every plan.
+
+**Known limitations:** recurring exceptions are treated as every day between Start and Finish; a partial working day counts as one day; engineers with a non-standard personal work week are measured against the base calendar.
