@@ -169,7 +169,7 @@ An enhanced version of the export above. One run in MS Project builds a workbook
 
 **Files**
 * [`ExportResourceLeavesToExcel.bas`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/ExportResourceLeavesToExcel.bas): the macro.
-* [`leave-export-explained.html`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/leave-export-explained.html): a visual walk-through of how the code works. Download it and open it in a browser; it uses example names only.
+* [`leave-export-explained.html`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/leave-export-explained.html): a visual walk-through of how the code works, with an interactive From/To explorer. **[Open it in your browser](https://deepakjoseph08.github.io/pmo-productivity/ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/leave-export-explained.html)** (uses example names only).
 
 **Requirements:** MS Project Desktop, and **Excel for Microsoft 365** (the Monthly View uses `LET`, `FILTER`, `REDUCE`, `LAMBDA`, `VSTACK`, `HSTACK`).
 
