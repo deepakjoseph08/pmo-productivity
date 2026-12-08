@@ -1,0 +1,25 @@
+{
+  "_read_me": "EXAMPLE ONLY - all names here are made up. Copy this file OUTSIDE the repo, name it redaction_map.private.json, and put your real terms in it. The real file must never be committed.",
+
+  "rename_skills": {
+    "acme-prj-ctrl": "prj-ctrl"
+  },
+
+  "replace": [
+    {"id": "laptop-path", "find": "D:\\Shared\\Projects\\Tracking", "with": "<your synced PMO folder>", "whole_word": false},
+    {"id": "pm-name", "find": "Jane", "with": "the PM", "ignore_case": false, "gate": false},
+    {"id": "org-name", "find": "Acme", "with": "OurCo"},
+    {"id": "partner-name", "find": "Brightwell", "with": "PartnerCo"},
+    {"id": "partner-system", "find": "BWX", "with": "PartnerApp", "ignore_case": false},
+    {"id": "product-name", "find": "Rocket", "with": "OurProduct"},
+    {"id": "partner-lead", "find": "Quentin Hale", "with": "Alex Lee"},
+    {"id": "engineer-1", "find": "Tobias", "with": "Sam"}
+  ],
+
+  "block": [
+    {"id": "internal-ticket-project", "find": "PROJX"}
+  ],
+
+  "allow": ["UTF-8", "SHA-256", "ISO-8601"],
+  "allow_link_prefixes": ["https://github.com/", "https://docs.claude.com", "https://support.claude.com"]
+}
