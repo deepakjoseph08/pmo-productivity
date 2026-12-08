@@ -1,11 +1,10 @@
 # Leave export macro - test cases and expected answers
 
-Status: REVIEWED by the judge agent on 08-Dec-2026 (every expected number recomputed
-independently and found correct; script bugs and gaps fixed). Becomes the gold standard
-once Deepak signs off the expected answers below.
-
-Last full run: 08-Dec-2026 on Deepak's PC, MS Project + Excel 365, macro at commit
-65c4be5: **46 of 46 passed**, exit code 0; quick checks 14 of 14. (Earlier: 8f40c90 46/46, a225a1f 45/45.)
+Status: **GOLD STANDARD** - signed off by Deepak on 08-Dec-2026. Expected answers were
+worked by hand, recomputed independently by a judge agent, and matched by real MS Project +
+Excel 365 on Deepak's PC (last run at commit 65c4be5: 46 of 46, exit code 0; quick checks
+14 of 14). Rerun both scripts after ANY change to the macro; change an expected answer only
+with Deepak's agreement.
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 

@@ -4,7 +4,7 @@ Source: the handoff header in `ExportResourceLeavesToExcel.bas` (03-Dec-2026) an
 Deepak's decisions on 08-Dec-2026 (week highlights). Every test case must name the
 requirement IDs it covers. A requirement with no test is a gap.
 
-Status: REVIEWED by the judge agent on 08-Dec-2026 and updated. Not yet signed off by Deepak.
+Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08-Dec-2026.
 
 ## A. What gets exported (Leaves sheet)
 
