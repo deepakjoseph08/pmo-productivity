@@ -1,6 +1,6 @@
 # LinkedIn post: Who is on leave today? (#QuickPMO)
 
-Image: who-is-on-leave-today.png (1080 x 1350, rendered at 2x). Source: who-is-on-leave-today.html (open in a browser and screenshot at 1080 x 1350 to edit).
+Image: linkedin-image.png (1080 x 1350, rendered at 2x). Source: linkedin-image-source.html (open in a browser and screenshot at 1080 x 1350 to edit).
 Status: approved by Deepak on 08-Dec-2026.
 
 ---
