@@ -65,6 +65,12 @@ Option Explicit
 '     one value. Use IF(a<b,a,b) style or COUNTIFS with array criteria (as done).
 '   * Engineer-row styling is a Conditional Format rule (A filled AND B empty) on
 '     A5:E2000, because spilled ranges cannot carry their own formatting.
+'   * Week highlights (user's choice, 08-Dec-2026): leave rows that OVERLAP this week
+'     (Mon-Sun) are amber, next week green; this week wins if both. Also Conditional
+'     Format rules on A5:E2000 using TODAY(), added BEFORE the engineer-row rule with
+'     StopIfTrue. Legend in D1:E2 is a live TODAY() formula. Overlap (not "date falls
+'     in week") was chosen so a long leave spanning the week is not missed.
+'     FormatConditions Formula1 is read in the Excel UI language - English assumed.
 '   * Dates are wrapped in INT() / CLng(Int()) everywhere to strip time portions that
 '     Project may return on Start/Finish.
 '   * Excel is late-bound (CreateObject, As Object) so no Excel reference is needed in
@@ -83,6 +89,9 @@ Option Explicit
 '     Application.DateDifference, iterating Calendar.Exceptions. An earlier version ran
 '     successfully in Project, but the working-day logic was added after that and must
 '     be spot-checked against a leave spanning a public holiday.
+'   Week highlights (08-Dec-2026): the same rules were checked in a LibreOffice render of
+'     a sample sheet (overlap, spanning, both-weeks, after-next-week cases all correct).
+'     NOT yet run through this macro in Project + Excel 365.
 '
 ' KNOWN LIMITATIONS (accepted, not bugs - ask the user before "fixing")
 '   - Recurring exceptions (e.g. every Friday) are treated as every day Start..Finish.
@@ -285,6 +294,33 @@ Sub ExportResourceLeavesToExcel()
     xlMonth.Range("A4:E4").Font.Bold = True
     xlMonth.Range("A4:E4").Interior.Color = RGB(217, 217, 217)
     xlMonth.Range("C5:D2000").NumberFormat = DATE_FMT
+
+    ' Week highlights (added 08-Dec-2026). A leave row turns amber if ANY day of it
+    ' overlaps this week (Mon-Sun), green if it overlaps next week only. Uses TODAY(),
+    ' so the colours move on their own each Monday with no rerun. Weeks start Monday:
+    ' TODAY()-WEEKDAY(TODAY(),2)+1. ISNUMBER($C5) skips engineer/header/message rows.
+    ' Rules are added in priority order: this week first with StopIfTrue, so a leave
+    ' that touches both weeks stays amber.
+    With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
+            Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+7," & _
+                      "$D5>=TODAY()-WEEKDAY(TODAY(),2)+1)")   ' 2 = xlExpression: this week
+        .Interior.Color = RGB(255, 230, 153)
+        .StopIfTrue = True
+    End With
+    With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
+            Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+14," & _
+                      "$D5>=TODAY()-WEEKDAY(TODAY(),2)+8)")   ' 2 = xlExpression: next week
+        .Interior.Color = RGB(198, 239, 206)
+        .StopIfTrue = True
+    End With
+    ' Live legend for the two colours (top right, beside the month pickers)
+    xlMonth.Range("D1").Formula = "=""This week: ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+1,""dd-mmm"")" & _
+        "&"" to ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+7,""dd-mmm"")"
+    xlMonth.Range("D2").Formula = "=""Next week: ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+8,""dd-mmm"")" & _
+        "&"" to ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+14,""dd-mmm"")"
+    xlMonth.Range("D1:E1").Interior.Color = RGB(255, 230, 153)
+    xlMonth.Range("D2:E2").Interior.Color = RGB(198, 239, 206)
+
     With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
             Formula1:="=AND($A5<>"""",$B5="""")")   ' 2 = xlExpression: engineer rows
         .Font.Bold = True
