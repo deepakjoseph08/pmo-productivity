@@ -45,7 +45,7 @@ Option Explicit
 '     the resource calendar. The leave itself makes those days non-working on the resource
 '     calendar, so asking it would always return 0. The base calendar holds weekends +
 '     public holidays but not personal leave = "would this person have worked that day?".
-'     Fallback: ActiveProject.Calendar if BaseCalendar is unavailable.
+'     Fallback: ThisProject.Calendar if BaseCalendar is unavailable.
 '   * IsBaseWorkingDay uses Application.DateDifference(day, day+1, cal) > 0
 '     (= working minutes in that day). Any working time counts as 1 full day.
 '   * Days are pre-expanded into the hidden LeaveDays sheet (one row per day) BECAUSE the
@@ -65,6 +65,21 @@ Option Explicit
 '     one value. Use IF(a<b,a,b) style or COUNTIFS with array criteria (as done).
 '   * Engineer-row styling is a Conditional Format rule (A filled AND B empty) on
 '     A5:E2000, because spilled ranges cannot carry their own formatting.
+'   * Week highlights (user's choice, 08-Dec-2026): leave rows that OVERLAP this week
+'     (Mon-Sun) are light red, next week light orange; this week wins if both. Also Conditional
+'     Format rules on A5:E2000 using TODAY(), added BEFORE the engineer-row rule with
+'     StopIfTrue. Legend in D1:E2 is a live TODAY() formula. Overlap (not "date falls
+'     in week") was chosen so a long leave spanning the week is not missed.
+'     FormatConditions Formula1 is read in the Excel UI language - English assumed.
+'   * Progress + summary (user's choice, 08-Dec-2026): ExportResourceLeavesToExcel shows
+'     live progress on Project's status bar and a summary MsgBox at the end (engineers,
+'     leaves, working days lost, engineers on leave this/next week). The body lives in
+'     RunLeaveExport(showSummary). ExportResourceLeavesToExcel_Silent skips the MsgBox
+'     and is what the automated tests run - a modal box would hang them. The status bar
+'     is reset ("") on every exit path, including Fail.
+'   * Before adding ANY conditional format, Monthly View A5 is selected: Excel resolves
+'     relative refs in Formula1 against the active cell. Found by the judge review on
+'     08-Dec-2026; without it rows can be coloured from the row 4 below them.
 '   * Dates are wrapped in INT() / CLng(Int()) everywhere to strip time portions that
 '     Project may return on Start/Finish.
 '   * Excel is late-bound (CreateObject, As Object) so no Excel reference is needed in
@@ -72,7 +87,8 @@ Option Explicit
 '     Constants are written as numbers with comments (3 = xlValidateList,
 '     2 = xlExpression, 0 = xlSheetHidden) because Excel constants are not available.
 '   * On Error Resume Next is used ONLY around .Formula2 (to show a friendly message in
-'     A4 on non-365 Excel) and inside GetBaseCalendar. Everything else goes to Fail:.
+'     A4 on non-365 Excel), inside GetBaseCalendar and inside ShowProgress (status-bar
+'     text must never stop the export). Everything else goes to Fail:.
 '     Do not add blanket On Error Resume Next.
 '
 ' TESTED vs NOT TESTED (as of 03-Dec-2026)
@@ -83,6 +99,11 @@ Option Explicit
 '     Application.DateDifference, iterating Calendar.Exceptions. An earlier version ran
 '     successfully in Project, but the working-day logic was added after that and must
 '     be spot-checked against a leave spanning a public holiday.
+'   08-Dec-2026: FULL END-TO-END SUITE PASSED 46/46 in real MS Project + Excel 365 on the
+'     owner's PC (tests/Run-LeaveExportTests.ps1, macro at commit 65c4be5). This covers
+'     BaseCalendar, DateDifference and Exceptions (holidays, weekends, cross-month, leap
+'     day, duplicates), the Monthly View formula and the week highlights. The NOT TESTED
+'     note above is now closed. Rerun tests/ after ANY change (see tests/TEST-CASES.md).
 '
 ' KNOWN LIMITATIONS (accepted, not bugs - ask the user before "fixing")
 '   - Recurring exceptions (e.g. every Friday) are treated as every day Start..Finish.
@@ -102,7 +123,11 @@ Option Explicit
 '      one month, cross-month, empty period, To < From.
 '   5. When pasting this module into the VBA editor, skip the first line
 '      "Attribute VB_Name = ..." (only valid when using File > Import File).
-'   6. Store in ProjectGlobal (Global.MPT) to make it available to every plan.
+'   6. Store in the shared resource pool file (Resources_File.mpp > ThisProject), NOT in
+'      Global.MPT. User's choice, 08-Dec-2026: the export must only ever run on the pool,
+'      which holds every engineer's calendar. The code uses ThisProject (the file the code
+'      is saved in), never ActiveProject, so it exports the pool even when another plan
+'      window is in front.
 '==========================================================================================
 
 ' Exports work-resource calendar exceptions (leaves) from the active MS Project
@@ -122,7 +147,18 @@ Option Explicit
 Private Const DATE_FMT As String = "dd-mmm-yyyy ddd"
 Private Const MONTH_FMT As String = "mmm-yyyy"
 
+' Run this one (Alt+F8): live progress on Project's status bar, then a summary box.
 Sub ExportResourceLeavesToExcel()
+    RunLeaveExport True
+End Sub
+
+' Same export with no summary box. Used by tests/Run-LeaveExportTests.ps1, because a
+' message box would stop the automated run until someone clicks OK.
+Sub ExportResourceLeavesToExcel_Silent()
+    RunLeaveExport False
+End Sub
+
+Private Sub RunLeaveExport(ByVal showSummary As Boolean)
     Dim xlApp As Object, xlBook As Object
     Dim xlSheet As Object, xlMonth As Object, xlLists As Object, xlDays As Object
     Dim r As Resource, ex As Exception, baseCal As Calendar
@@ -130,8 +166,20 @@ Sub ExportResourceLeavesToExcel()
     Dim dayRow As Long, lastDayRow As Long, d As Long, leaveDays As Long
     Dim minDate As Date, maxDate As Date, m As Date
     Dim daysExpr As String, f As String
+    ' Progress + summary (added 08-Dec-2026)
+    Dim t0 As Single, nWork As Long, iWork As Long, nEng As Long, nThis As Long, nNext As Long
+    Dim hasLeave As Boolean, inThis As Boolean, inNext As Boolean
+    Dim wkStart As Date, msg As String
 
     On Error GoTo Fail
+    t0 = Timer
+    wkStart = Date - Weekday(Date, vbMonday) + 1   ' Monday of this week
+    For Each r In ThisProject.Resources
+        If Not r Is Nothing Then
+            If r.Type = pjResourceTypeWork Then nWork = nWork + 1
+        End If
+    Next r
+    ShowProgress "Leave export: starting..."
 
     Set xlApp = CreateObject("Excel.Application")
     Set xlBook = xlApp.Workbooks.Add
@@ -155,11 +203,17 @@ Sub ExportResourceLeavesToExcel()
     xlDays.Cells(1, 4).Value = "Working Day"
     dayRow = 2
 
-    For Each r In ActiveProject.Resources
+    For Each r In ThisProject.Resources   ' the pool file this code lives in, not the front window
         If Not r Is Nothing Then
             If r.Type = pjResourceTypeWork Then
+                iWork = iWork + 1
+                ShowProgress "Leave export: reading engineer " & iWork & " of " & nWork & " (" & r.Name & ")..."
+                hasLeave = False: inThis = False: inNext = False
                 Set baseCal = GetBaseCalendar(r)
                 For Each ex In r.Calendar.Exceptions
+                    hasLeave = True
+                    If Int(ex.Start) <= wkStart + 6 And Int(ex.Finish) >= wkStart Then inThis = True
+                    If Int(ex.Start) <= wkStart + 13 And Int(ex.Finish) >= wkStart + 7 Then inNext = True
                     xlSheet.Cells(rowNum, 1).Value = r.Name
                     xlSheet.Cells(rowNum, 2).Value = ex.Name
                     xlSheet.Cells(rowNum, 3).Value = ex.Start
@@ -186,6 +240,9 @@ Sub ExportResourceLeavesToExcel()
 
                     rowNum = rowNum + 1
                 Next ex
+                If hasLeave Then nEng = nEng + 1
+                If inThis Then nThis = nThis + 1
+                If inNext Then nNext = nNext + 1
             End If
         End If
     Next r
@@ -200,6 +257,9 @@ Sub ExportResourceLeavesToExcel()
     If lastRow < 2 Then
         xlSheet.Cells(2, 1).Value = "No leaves found on work resources."
         xlSheet.Columns("A:E").AutoFit
+        ShowProgress ""
+        If showSummary Then MsgBox "No leaves found on work resources in " & ThisProject.Name & ".", _
+            vbInformation, "Export Resource Leaves"
         xlApp.Visible = True
         Exit Sub
     End If
@@ -225,6 +285,7 @@ Sub ExportResourceLeavesToExcel()
     xlLists.Range("A1:A" & monthCount).NumberFormat = MONTH_FMT
     xlLists.Visible = 0   ' xlSheetHidden
 
+    ShowProgress "Leave export: building the Monthly View..."
     ' ---------- Sheet 2: Monthly View ----------
     xlMonth.Range("A1").Value = "From month:"
     xlMonth.Range("A2").Value = "To month:"
@@ -285,6 +346,37 @@ Sub ExportResourceLeavesToExcel()
     xlMonth.Range("A4:E4").Font.Bold = True
     xlMonth.Range("A4:E4").Interior.Color = RGB(217, 217, 217)
     xlMonth.Range("C5:D2000").NumberFormat = DATE_FMT
+
+    ' Week highlights (added 08-Dec-2026). A leave row turns light red if ANY day of it
+    ' overlaps this week (Mon-Sun), light orange if it overlaps next week only. Uses TODAY(),
+    ' so the colours move on their own each Monday with no rerun. Weeks start Monday:
+    ' TODAY()-WEEKDAY(TODAY(),2)+1. ISNUMBER($C5) skips engineer/header/message rows.
+    ' Rules are added in priority order: this week first with StopIfTrue, so a leave
+    ' that touches both weeks stays light red.
+    ' Excel reads relative refs ($C5, $D5, $A5, $B5) in a conditional format relative to
+    ' the ACTIVE CELL, not the range's top-left. Select A5 first so row 5 means row 5.
+    xlMonth.Activate
+    xlMonth.Range("A5").Select
+    With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
+            Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+7," & _
+                      "$D5>=TODAY()-WEEKDAY(TODAY(),2)+1)")   ' 2 = xlExpression: this week
+        .Interior.Color = RGB(255, 199, 206)
+        .StopIfTrue = True
+    End With
+    With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
+            Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+14," & _
+                      "$D5>=TODAY()-WEEKDAY(TODAY(),2)+8)")   ' 2 = xlExpression: next week
+        .Interior.Color = RGB(255, 224, 178)
+        .StopIfTrue = True
+    End With
+    ' Live legend for the two colours (top right, beside the month pickers)
+    xlMonth.Range("D1").Formula = "=""This week: ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+1,""dd-mmm"")" & _
+        "&"" to ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+7,""dd-mmm"")"
+    xlMonth.Range("D2").Formula = "=""Next week: ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+8,""dd-mmm"")" & _
+        "&"" to ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+14,""dd-mmm"")"
+    xlMonth.Range("D1:E1").Interior.Color = RGB(255, 199, 206)
+    xlMonth.Range("D2:E2").Interior.Color = RGB(255, 224, 178)
+
     With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
             Formula1:="=AND($A5<>"""",$B5="""")")   ' 2 = xlExpression: engineer rows
         .Font.Bold = True
@@ -296,12 +388,44 @@ Sub ExportResourceLeavesToExcel()
     xlMonth.Columns("E").ColumnWidth = 22
 
     xlSheet.Activate
+    ShowProgress ""
+    If showSummary Then
+        msg = "Leave export done in " & Format(Timer - t0, "0.0") & " seconds." & vbCrLf & vbCrLf & _
+              "Engineers with leave:  " & nEng & vbCrLf & _
+              "Leaves exported:  " & (lastRow - 1) & vbCrLf & _
+              "Working days lost:  " & (dayRow - 2) & vbCrLf & vbCrLf & _
+              "On leave this week (" & Format(wkStart, "dd-mmm") & " to " & Format(wkStart + 6, "dd-mmm") & "):  " & _
+                  nThis & " engineer" & IIf(nThis = 1, "", "s") & vbCrLf & _
+              "On leave next week (" & Format(wkStart + 7, "dd-mmm") & " to " & Format(wkStart + 13, "dd-mmm") & "):  " & _
+                  nNext & " engineer" & IIf(nNext = 1, "", "s") & vbCrLf & vbCrLf & _
+              "Click OK to open the report in Excel."
+        MsgBox msg, vbInformation, "Export Resource Leaves"
+    End If
     xlApp.Visible = True
     Exit Sub
 
 Fail:
-    MsgBox "Leave export failed: " & Err.Description, vbExclamation, "Export Resource Leaves"
+    msg = Err.Description   ' capture first: ShowProgress's On Error statement clears Err
+    ShowProgress ""
+    MsgBox "Leave export failed: " & msg, vbExclamation, "Export Resource Leaves"
     If Not xlApp Is Nothing Then xlApp.Visible = True
+End Sub
+
+' Live progress text in MS Project's status bar (bottom left). "" gives it back to Project.
+' DoEvents lets Project repaint so the text actually shows while the macro is busy.
+' Errors are ignored here on purpose: progress text must never stop the export, and this
+' is also called from the Fail handler. False hands the status bar back to Project; if
+' this Project version refuses False, an empty string is used instead.
+Private Sub ShowProgress(ByVal text As String)
+    On Error Resume Next
+    If Len(text) = 0 Then
+        Application.StatusBar = False
+        If Err.Number <> 0 Then Err.Clear: Application.StatusBar = ""
+    Else
+        Application.StatusBar = text
+    End If
+    On Error GoTo 0
+    DoEvents
 End Sub
 
 ' The resource calendar already marks leave days as non-working, so it can't
@@ -311,7 +435,7 @@ Private Function GetBaseCalendar(r As Resource) As Calendar
     On Error Resume Next
     Set GetBaseCalendar = r.Calendar.BaseCalendar
     On Error GoTo 0
-    If GetBaseCalendar Is Nothing Then Set GetBaseCalendar = ActiveProject.Calendar
+    If GetBaseCalendar Is Nothing Then Set GetBaseCalendar = ThisProject.Calendar
 End Function
 
 ' True if the calendar has any working time on that date.

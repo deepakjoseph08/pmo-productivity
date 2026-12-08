@@ -1,0 +1,21 @@
+name: Leave export quick checks
+
+on:
+  pull_request:
+    paths:
+      - "ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/**"
+  push:
+    branches: [main]
+    paths:
+      - "ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/**"
+
+jobs:
+  quick-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run static checks (SC01-SC10)
+        run: python ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/tests/static_checks.py
