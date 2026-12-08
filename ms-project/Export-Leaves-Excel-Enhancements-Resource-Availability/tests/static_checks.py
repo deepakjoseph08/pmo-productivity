@@ -185,6 +185,10 @@ check("SC11 Monthly View A5 selected before conditional formats",
 m12 = re.search(r"If r\.Type = pjResourceTypeWork Then(.*?)For Each ex In r\.Calendar\.Exceptions", code, re.S)
 check("SC12 Exceptions loop sits inside the work-resource filter", bool(m12))
 
+# SC13 export is locked to the file the code lives in (resource pool), never the front window
+check("SC13 Uses ThisProject, never ActiveProject",
+      "ThisProject.Resources" in code and "ActiveProject" not in code)
+
 width = max(len(c) for c, _, _ in results)
 fails = 0
 for case, ok, detail in results:

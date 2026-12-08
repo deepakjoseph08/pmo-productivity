@@ -90,3 +90,6 @@ Status: REVIEWED by the judge agent on 08-Dec-2026 and updated. Not yet signed o
   defined. No test relies on it.
 - **R42** The conditional format rules are anchored so that row 5's rule reads row 5
   (A5 is the active cell when the rules are added).
+- **R43** The export always reads the resource pool file the macro is saved in
+  (`ThisProject`), never whichever plan window is in front (`ActiveProject`). The macro
+  lives in Resources_File.mpp, not Global.MPT (Deepak, 08-Dec-2026).

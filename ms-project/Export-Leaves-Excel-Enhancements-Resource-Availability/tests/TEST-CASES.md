@@ -5,14 +5,14 @@ independently and found correct; script bugs and gaps fixed). Becomes the gold s
 once Deepak signs off the expected answers below.
 
 Last full run: 08-Dec-2026 on Deepak's PC, MS Project + Excel 365, macro at commit
-a225a1f: **45 of 45 passed**; quick checks 12 of 12.
+a225a1f: **45 of 45 passed**; quick checks 12 of 12. (Before the ThisProject change and TC46.)
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 
 | Script | Where it runs | Cases |
 |---|---|---|
-| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC12 |
-| `Run-LeaveExportTests.ps1` | Windows PC with MS Project desktop + Excel 365 | TC01-TC45 |
+| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC13 |
+| `Run-LeaveExportTests.ps1` | Windows PC with MS Project desktop + Excel 365 | TC01-TC46 |
 
 ## Test plan the PowerShell script builds (fixed part, far-future dates)
 
@@ -107,6 +107,7 @@ not allow overlapping exceptions on one calendar, so the spanning leave has its 
 - **TC42** (R22-R24, R28) The macro's own rule and legend formulas, with TODAY() pinned:
   - today Wed 31-Dec-2025: leave 02-Jan to 06-Jan-2026 -> this-week rule TRUE (next also TRUE; red wins by order); leave 05-Jan-2026 -> this FALSE, next TRUE; legend "This week: 29-Dec to 04-Jan".
   - today Sun 03-Jan-2027: leave 28-Dec-2026 -> this TRUE, next FALSE; leave 04-Jan-2027 -> this FALSE, next TRUE; leave 27-Dec-2026 -> both FALSE.
+- **TC46** (R43) Run 1 opens a blank plan AFTER the test pool, so the blank one is in front when the macro runs. The export must still come from the pool (23 rows), proving `ThisProject` is used.
 - **TC43** (R2) If Project accepted "Cost leave" on the cost resource, it is not exported.
 
 ## Run 2 - plan with no leaves
@@ -131,6 +132,7 @@ Each was proven by deliberately breaking a copy of the macro and watching the ch
 - **SC10** (R22, R23) Week rules compare $C5/$D5 with Monday-based TODAY() offsets +1/+7 and +8/+14.
 - **SC11** (R42) Monthly View is activated and A5 selected before any conditional format is added.
 - **SC12** (R2) The exceptions loop sits inside the work-resource filter.
+- **SC13** (R43) The code uses `ThisProject` and never `ActiveProject`.
 
 ## Not testable by running (code review only)
 - R11 time portions (Project exceptions carry no time), R20 fallback message on non-365

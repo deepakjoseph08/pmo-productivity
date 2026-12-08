@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  End-to-end tests for ExportResourceLeavesToExcel.bas (cases TC01-TC45 in TEST-CASES.md).
+  End-to-end tests for ExportResourceLeavesToExcel.bas (cases TC01-TC46 in TEST-CASES.md).
 
 .DESCRIPTION
   Builds throwaway MS Project plans on a clean test calendar with known holidays,
@@ -135,6 +135,11 @@ function Close-AllExcel {
     # Excel was closed before the run started, so any EXCEL left now is ours.
     Get-Process EXCEL -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
+function Close-AllPlans {
+    for ($i = 0; $i -lt 10 -and $pj.Projects.Count -gt 0; $i++) {
+        try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }   # 0 = pjDoNotSave
+    }
+}
 function New-TestCalendar($proj) {
     # A clean calendar: Project's default Mon-Fri week, none of Global.MPT's holidays.
     [void]$pj.BaseCalendarCreate($CAL)
@@ -147,7 +152,7 @@ function Add-Res($proj, [string]$name) {
     $r.BaseCalendar = $CAL
     return $r
 }
-function Run-MacroInNewPlan([scriptblock]$build) {
+function Run-MacroInNewPlan([scriptblock]$build, [switch]$DecoyInFront) {
     [void]$pj.FileNew()
     $proj = $pj.ActiveProject
     & $build $proj | Out-Null   # keep the build block's output out of the return value
@@ -163,6 +168,10 @@ function Run-MacroInNewPlan([scriptblock]$build) {
             Write-Host '      Testing the copy in Global.MPT instead. Paste the repo version there first.' -ForegroundColor Yellow
         }
     }
+
+    # A blank plan opened after the pool is the window "in front" (ActiveProject). The macro
+    # must still export the pool it is saved in (ThisProject), not this decoy.
+    if ($DecoyInFront) { [void]$pj.FileNew(); $script:decoyName = $pj.ActiveProject.Name }
 
     # Watchdog: if the macro shows its error box, the call never returns. Kill Project
     # and Excel after the timeout so the run fails instead of hanging.
@@ -196,7 +205,7 @@ try {
 
     # ================= Run 1: full test plan =================
     $script:costAdded = $false
-    $xl = Run-MacroInNewPlan {
+    $xl = Run-MacroInNewPlan -DecoyInFront {
         param($proj)
         $cal = New-TestCalendar $proj
         [void]$cal.Exceptions.Add(1, (D '2030-12-25'), (D '2030-12-25'), $Missing, 'Christmas 2030')   # 1 = pjDaily
@@ -465,8 +474,12 @@ try {
         Check 'TC43 Leave on a cost resource is not exported (Project refused the leave, so nothing to export)' $true
     }
 
+    $front = $pj.ActiveProject
+    Check 'TC46 Pool exported although a blank plan was in front' ($front.Name -eq $script:decoyName -and $front.Resources.Count -eq 0 -and $rows.Count -eq $expCount) "front='$($front.Name)' rows=$($rows.Count)"
+    $front = $null
+
     Close-AllExcel
-    try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }   # 0 = pjDoNotSave
+    Close-AllPlans
 
     # ================= Run 2: plan with no leaves =================
     $xl = Run-MacroInNewPlan { param($proj) [void](New-TestCalendar $proj); [void](Add-Res $proj 'Empty Engineer') }
@@ -475,7 +488,7 @@ try {
     $a2 = $wb2.Worksheets.Item('Leaves').Range('A2').Text
     Check 'TC44 Empty plan: message, no Monthly View, no error box' ($a2 -eq 'No leaves found on work resources.' -and $sheetNames -notcontains 'Monthly View') "A2='$a2' sheets=$($sheetNames -join ',')"
     Close-AllExcel
-    try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }
+    Close-AllPlans
 
     # ================= Run 3: current month not in the list =================
     $xl = Run-MacroInNewPlan {
@@ -491,7 +504,7 @@ try {
         $lists.Cells.Item(1, 1).Text -ne '' -and $lists.Cells.Item(2, 1).Text -eq ''
     Check 'TC45 Current month not in list: pickers default to first month (Dec-2030)' $ok45 "B1=$($mv.Range('B1').Text) B2=$($mv.Range('B2').Text)"
     Close-AllExcel
-    try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }
+    Close-AllPlans
 }
 catch {
     Check 'RUN  Test run finished without a script error' $false $_.Exception.Message

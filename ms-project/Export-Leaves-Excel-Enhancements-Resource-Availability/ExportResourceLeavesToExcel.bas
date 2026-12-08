@@ -45,7 +45,7 @@ Option Explicit
 '     the resource calendar. The leave itself makes those days non-working on the resource
 '     calendar, so asking it would always return 0. The base calendar holds weekends +
 '     public holidays but not personal leave = "would this person have worked that day?".
-'     Fallback: ActiveProject.Calendar if BaseCalendar is unavailable.
+'     Fallback: ThisProject.Calendar if BaseCalendar is unavailable.
 '   * IsBaseWorkingDay uses Application.DateDifference(day, day+1, cal) > 0
 '     (= working minutes in that day). Any working time counts as 1 full day.
 '   * Days are pre-expanded into the hidden LeaveDays sheet (one row per day) BECAUSE the
@@ -116,7 +116,11 @@ Option Explicit
 '      one month, cross-month, empty period, To < From.
 '   5. When pasting this module into the VBA editor, skip the first line
 '      "Attribute VB_Name = ..." (only valid when using File > Import File).
-'   6. Store in ProjectGlobal (Global.MPT) to make it available to every plan.
+'   6. Store in the shared resource pool file (Resources_File.mpp > ThisProject), NOT in
+'      Global.MPT. User's choice, 08-Dec-2026: the export must only ever run on the pool,
+'      which holds every engineer's calendar. The code uses ThisProject (the file the code
+'      is saved in), never ActiveProject, so it exports the pool even when another plan
+'      window is in front.
 '==========================================================================================
 
 ' Exports work-resource calendar exceptions (leaves) from the active MS Project
@@ -169,7 +173,7 @@ Sub ExportResourceLeavesToExcel()
     xlDays.Cells(1, 4).Value = "Working Day"
     dayRow = 2
 
-    For Each r In ActiveProject.Resources
+    For Each r In ThisProject.Resources   ' the pool file this code lives in, not the front window
         If Not r Is Nothing Then
             If r.Type = pjResourceTypeWork Then
                 Set baseCal = GetBaseCalendar(r)
@@ -356,7 +360,7 @@ Private Function GetBaseCalendar(r As Resource) As Calendar
     On Error Resume Next
     Set GetBaseCalendar = r.Calendar.BaseCalendar
     On Error GoTo 0
-    If GetBaseCalendar Is Nothing Then Set GetBaseCalendar = ActiveProject.Calendar
+    If GetBaseCalendar Is Nothing Then Set GetBaseCalendar = ThisProject.Calendar
 End Function
 
 ' True if the calendar has any working time on that date.
