@@ -92,8 +92,8 @@ Option Explicit
 '     Application.DateDifference, iterating Calendar.Exceptions. An earlier version ran
 '     successfully in Project, but the working-day logic was added after that and must
 '     be spot-checked against a leave spanning a public holiday.
-'   08-Dec-2026: FULL END-TO-END SUITE PASSED 45/45 in real MS Project + Excel 365 on the
-'     owner's PC (tests/Run-LeaveExportTests.ps1, macro at commit a225a1f). This covers
+'   08-Dec-2026: FULL END-TO-END SUITE PASSED 46/46 in real MS Project + Excel 365 on the
+'     owner's PC (tests/Run-LeaveExportTests.ps1, macro at commit 8f40c90). This covers
 '     BaseCalendar, DateDifference and Exceptions (holidays, weekends, cross-month, leap
 '     day, duplicates), the Monthly View formula and the week highlights. The NOT TESTED
 '     note above is now closed. Rerun tests/ after ANY change (see tests/TEST-CASES.md).
