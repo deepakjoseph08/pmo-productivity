@@ -47,12 +47,12 @@ try {
     function Add-Ctl($progId, $name, $left, $top, $width, $height) {
         $c = $des.Controls.Add($progId, $name, $true)
         $c.Left = $left; $c.Top = $top; $c.Width = $width; $c.Height = $height
-        try { $c.Font.Name = 'Segoe UI' } catch { }
+        $c.FontName = 'Segoe UI'   # FontName/FontSize/FontBold: the .Font object fails via COM
         return $c
     }
     function Add-Label($name, $caption, $left, $top, $width, $height, $size, $bold, $fore, $back) {
         $l = Add-Ctl 'Forms.Label.1' $name $left $top $width $height
-        $l.Caption = $caption; $l.Font.Size = $size; $l.Font.Bold = $bold; $l.ForeColor = $fore
+        $l.Caption = $caption; $l.FontSize = $size; $l.FontBold = $bold; $l.ForeColor = $fore
         if ($null -ne $back) { $l.BackStyle = 1; $l.BackColor = $back } else { $l.BackStyle = 0 }
         $l.WordWrap = $false
         return $l
@@ -81,7 +81,7 @@ try {
         $lst = Add-Ctl 'Forms.ListBox.1' $sec.Lst $L $y $W $sec.H
         $lst.ColumnCount = 5
         $lst.ColumnWidths = $colWidths
-        $lst.Font.Size = 9
+        $lst.FontSize = 9
         $lst.SpecialEffect = 0   # flat
         $lst.BorderStyle = 1
         $y += $sec.H + 8
@@ -90,10 +90,10 @@ try {
     $y += 26
 
     $b1 = Add-Ctl 'Forms.CommandButton.1' 'btnExport' ($L + $W - 250) $y 150 30
-    $b1.Caption = 'Export to Excel'; $b1.Font.Size = 10; $b1.Font.Bold = $true; $b1.Default = $true
+    $b1.Caption = 'Export to Excel'; $b1.FontSize = 10; $b1.FontBold = $true; $b1.Default = $true
     $b1.BackColor = $BLUE; $b1.ForeColor = $WHITE
     $b2 = Add-Ctl 'Forms.CommandButton.1' 'btnClose' ($L + $W - 90) $y 90 30
-    $b2.Caption = 'Close'; $b2.Font.Size = 10; $b2.Cancel = $true
+    $b2.Caption = 'Close'; $b2.FontSize = 10; $b2.Cancel = $true
 
     $comp.Properties.Item('Height').Value = $y + 30 + 40
 
