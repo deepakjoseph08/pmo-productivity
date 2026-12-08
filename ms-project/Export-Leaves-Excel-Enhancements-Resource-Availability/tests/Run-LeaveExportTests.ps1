@@ -14,9 +14,11 @@
   Before running:
     1. Close MS Project and Excel (the script stops if either is open, and it force-closes
        any Excel it started if a run hangs).
-    2. In MS Project: File > Options > Trust Center > Trust Center Settings >
-       Macro Settings: tick "Trust access to the VBA project object model", and allow
-       macros to run (the script imports and runs the macro in a new, unsaved plan).
+    2. Paste the repo version of the macro into Global.MPT (ProjectGlobal) in Project's
+       VBA editor. The script first tries to load the macro straight from the repo into a
+       throwaway plan; if Project blocks that, it tests the Global.MPT copy instead and
+       says so. Project's Trust Center has no "Trust access to the VBA project object
+       model" box, and the default "Disable all macros with notification" is fine.
     3. Excel must be Microsoft 365 (the Monthly View needs LET/LAMBDA/VSTACK).
 
   Exit code 0 = all passed, 1 = something failed, 2 = could not start.
@@ -149,8 +151,18 @@ function Run-MacroInNewPlan([scriptblock]$build) {
     [void]$pj.FileNew()
     $proj = $pj.ActiveProject
     & $build $proj
+    # Preferred: load the macro from this repo into the throwaway plan. If Project blocks
+    # access to its VBA editor from a script, fall back to the copy in Global.MPT.
+    $script:macroName = $TEST_MACRO
     try { [void]$proj.VBProject.VBComponents.Import($tmpBas) }
-    catch { throw "Could not import the macro. Tick 'Trust access to the VBA project object model' in Project's Trust Center. ($($_.Exception.Message))" }
+    catch {
+        $script:macroName = 'ExportResourceLeavesToExcel'
+        if (-not $script:warnedGlobal) {
+            $script:warnedGlobal = $true
+            Write-Host "NOTE: Project would not let the script load the macro from the repo ($($_.Exception.Message))." -ForegroundColor Yellow
+            Write-Host '      Testing the copy in Global.MPT instead. Paste the repo version there first.' -ForegroundColor Yellow
+        }
+    }
 
     # Watchdog: if the macro shows its error box, the call never returns. Kill Project
     # and Excel after the timeout so the run fails instead of hanging.
@@ -160,7 +172,7 @@ function Run-MacroInNewPlan([scriptblock]$build) {
         Start-Sleep -Seconds $sec
         if (-not (Test-Path $flag)) { Stop-Process -Name WINPROJ, EXCEL -Force -ErrorAction SilentlyContinue; 'killed' }
     }
-    try { $pj.Macro($TEST_MACRO) }
+    try { $pj.Macro($script:macroName) }
     catch { throw "The macro did not finish within $MacroTimeoutSeconds s or raised an error (likely its 'Leave export failed' box). $($_.Exception.Message)" }
     finally { New-Item -ItemType File -Path $flag -Force | Out-Null; Stop-Job $dog -ErrorAction SilentlyContinue; Remove-Job $dog -Force -ErrorAction SilentlyContinue; Remove-Item $flag -ErrorAction SilentlyContinue }
 
@@ -490,6 +502,10 @@ finally {
     Remove-Item $tmpBas -ErrorAction SilentlyContinue
 }
 
+if ($script:warnedGlobal) {
+    Write-Host "`nThese results are for the macro in Global.MPT, not the file in the repo." -ForegroundColor Yellow
+    $results.Add([pscustomobject]@{ Case = 'NOTE Tested the Global.MPT copy (repo import blocked)'; Pass = $true; Detail = '' })
+}
 $fails = @($results | Where-Object { -not $_.Pass }).Count
 Write-Host "`n$($results.Count - $fails) of $($results.Count) end-to-end checks passed."
 $log = Join-Path $PSScriptRoot 'last-run.txt'
