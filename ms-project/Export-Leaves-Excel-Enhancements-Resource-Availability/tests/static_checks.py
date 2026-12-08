@@ -65,7 +65,7 @@ check("SC02 On Error Resume Next only around .Formula2 and in GetBaseCalendar", 
 # SC03 Formula2 on A4
 check("SC03 A4 formula written with .Formula2",
       re.search(r'Range\("A4"\)\.Formula2\s*=\s*f\b', code)
-      and not re.search(r'Range\("A4"\)\.Formula\s*=', code))
+      and not re.search(r'\.Formula\s*=\s*f\b', code))
 
 
 # SC04 rebuild the formula string and check brackets/quotes
@@ -102,18 +102,23 @@ for l in code_lines:
         env[name] = vba_expr_to_text(expr, env)
 formula = env.get("f", "")
 
-depth, ok4, in_str, min_depth = 0, True, False, 0
-for ch in formula:
+stack, in_str, bad = [], False, ""
+pairs = {")": "(", "}": "{"}
+for pos, ch in enumerate(formula):
     if ch == '"':
         in_str = not in_str
-    elif not in_str and ch in "({":
-        depth += 1
-    elif not in_str and ch in ")}":
-        depth -= 1
-        min_depth = min(min_depth, depth)
+    elif in_str:
+        continue
+    elif ch in "({":
+        stack.append(ch)
+    elif ch in ")}":
+        if not stack or stack[-1] != pairs[ch]:
+            bad = f"unmatched {ch} at {pos}"
+            break
+        stack.pop()
 check("SC04 Formula brackets and quotes balance",
-      formula.startswith("=LET(") and depth == 0 and min_depth >= 0 and not in_str,
-      f"depth={depth} min={min_depth} open_quote={in_str} len={len(formula)}")
+      formula.startswith("=LET(") and not bad and not stack and not in_str,
+      f"{bad} open={len(stack)} open_quote={in_str} len={len(formula)}")
 
 # SC05 closing comment matches closing line
 m_comment = re.search(r"'\s*Close:\s*(.+)", src)
@@ -125,39 +130,60 @@ check("SC05 Closing comment matches closing brackets", n_listed == n_close,
 
 # SC06 no sorting of Leaves in VBA
 check("SC06 Leaves is never sorted in VBA",
-      not re.search(r"xlSheet\.[^\n]*\.Sort\b|xlSheet\.Sort\b", code))
+      not re.search(r"\.Sort\b|\.SortFields\b", code))
 
 # SC07 no InputBox / pivot tables
 check("SC07 No InputBox or pivot tables",
       not re.search(r"\bInputBox\b|PivotTable|PivotCaches", code))
 
-# SC08 week colours
-check("SC08 Week colours light red and light orange",
-      "RGB(255, 199, 206)" in code and "RGB(255, 224, 178)" in code)
-
-# SC09 order of conditional format rules + StopIfTrue
-fc_idx = [i for i, l in enumerate(code_lines) if "FormatConditions.Add" in l]
-kinds = []
-for i in fc_idx:
-    block = "\n".join(code_lines[i:i + 6])
-    if "+7" in block and "+1)" in block:
-        kinds.append("this")
-    elif "+14" in block and "+8)" in block:
-        kinds.append("next")
-    elif "$B5=" in block:
-        kinds.append("engineer")
-    else:
-        kinds.append("other")
-stop_ok = all(".StopIfTrue = True" in "\n".join(code_lines[i:i + 6])
-              for i, k in zip(fc_idx, kinds) if k in ("this", "next"))
-check("SC09 Week rules before engineer rule, with StopIfTrue",
-      kinds[:3] == ["this", "next", "engineer"] and stop_ok, f"order={kinds}")
-
-# SC10 TODAY-based Monday arithmetic
+# Conditional-format rule blocks: from each FormatConditions.Add to its End With
+blocks = []
+for i, l in enumerate(code_lines):
+    if "FormatConditions.Add" in l:
+        j = i
+        while j < len(code_lines) and "End With" not in code_lines[j]:
+            j += 1
+        blocks.append("\n".join(code_lines[i:j + 1]))
 wk = "TODAY()-WEEKDAY(TODAY(),2)"
-check("SC10 Week rules use Monday-based TODAY() offsets",
-      all(f"{wk}+{n}" in code for n in (1, 7, 8, 14))
-      and "ISNUMBER($C5)" in code)
+
+
+def kind(b):
+    if f"{wk}+7" in b and f"{wk}+1)" in b:
+        return "this"
+    if f"{wk}+14" in b and f"{wk}+8)" in b:
+        return "next"
+    if "$B5=" in b:
+        return "engineer"
+    return "other"
+
+
+kinds = [kind(b) for b in blocks]
+rule = dict(zip(kinds, blocks))
+
+# SC08 week colours, read from inside each rule (not the legend)
+check("SC08 Week rule colours light red and light orange",
+      "RGB(255, 199, 206)" in rule.get("this", "") and "RGB(255, 224, 178)" in rule.get("next", ""))
+
+# SC09 order of conditional format rules + StopIfTrue inside each week rule
+check("SC09 Week rules before engineer rule, each with StopIfTrue",
+      kinds[:3] == ["this", "next", "engineer"]
+      and all(".StopIfTrue = True" in rule.get(k, "") for k in ("this", "next")),
+      f"order={kinds}")
+
+# SC10 TODAY-based Monday arithmetic inside the rules themselves
+check("SC10 Week rules use Monday-based TODAY() offsets on $C5/$D5",
+      all(x in rule.get("this", "") for x in (f"$C5<={wk}+7", f"$D5>={wk}+1", "ISNUMBER($C5)"))
+      and all(x in rule.get("next", "") for x in (f"$C5<={wk}+14", f"$D5>={wk}+8", "ISNUMBER($C5)")))
+
+# SC11 A5 is the active cell before the first conditional format is added
+first_fc = next(i for i, l in enumerate(code_lines) if "FormatConditions.Add" in l)
+before = "\n".join(code_lines[max(0, first_fc - 15):first_fc])
+check("SC11 Monthly View A5 selected before conditional formats",
+      re.search(r'xlMonth\.Activate', before) and re.search(r'xlMonth\.Range\("A5"\)\.Select', before))
+
+# SC12 only work resources are exported (type filter wraps the exceptions loop)
+m12 = re.search(r"If r\.Type = pjResourceTypeWork Then(.*?)For Each ex In r\.Calendar\.Exceptions", code, re.S)
+check("SC12 Exceptions loop sits inside the work-resource filter", bool(m12))
 
 width = max(len(c) for c, _, _ in results)
 fails = 0

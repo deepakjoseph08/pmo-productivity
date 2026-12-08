@@ -1,152 +1,136 @@
 # Leave export macro - test cases and expected answers
 
-Status: DRAFT - expected answers worked out by hand, not yet reviewed by the judge
-agent or signed off by Deepak. Each case names the requirements (R#) it proves; see
-`REQUIREMENTS.md`.
+Status: REVIEWED by the judge agent on 08-Dec-2026 (every expected number recomputed
+independently and found correct; script bugs and gaps fixed). Becomes the gold standard
+once Deepak signs off the expected answers below and one full run passes on his PC.
 
-Two scripts run these cases:
+Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 
-- `static_checks.py` - reads the macro text only. Runs on GitHub for every pull request
-  and on any PC with Python. Cases SC01-SC10.
-- `Run-LeaveExportTests.ps1` - runs on a Windows PC with MS Project desktop and Excel 365.
-  Builds a throwaway plan, runs the real macro from this repo, reads the Excel it makes,
-  and checks every case below. Cases TC01-TC40.
+| Script | Where it runs | Cases |
+|---|---|---|
+| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC12 |
+| `Run-LeaveExportTests.ps1` | Windows PC with MS Project desktop + Excel 365 | TC01-TC45 |
 
 ## Test plan the PowerShell script builds (fixed part, far-future dates)
 
-Far-future dates (2030-2031) are used so the fixed cases never collide with "this week"
-or "next week" whenever the suite runs.
+Far-future dates are used so these leaves never fall in "this week" or "next week".
 
-Base calendar "Standard" (Mon-Fri working) with two public holidays added:
-**Wed 25-Dec-2030** and **Wed 01-Jan-2031**.
+A clean test calendar **LeaveTestCal** (Project's default Mon-Fri week, none of Global.MPT's
+company holidays) with two public holidays: **Wed 25-Dec-2030** and **Wed 01-Jan-2031**.
+Every test resource uses it.
 
-Resources are added in this order (not alphabetical, to prove sorting):
+| Resource | Leave name | Start | Finish | Working days lost | Proves |
+|---|---|---|---|---|---|
+| Charlie Engineer | Second leave | Mon 16-Dec-2030 | Tue 17-Dec-2030 | 2 | sort by start |
+| Charlie Engineer | First leave | Mon 02-Dec-2030 | Tue 03-Dec-2030 | 2 | sort by start |
+| Charlie Engineer | Over weekend | Fri 20-Dec-2030 | Mon 23-Dec-2030 | 2 | weekend skipped |
+| Alpha Engineer | Holiday week | Mon 23-Dec-2030 | Fri 27-Dec-2030 | 4 | holiday skipped |
+| Alpha Engineer | New year | Mon 30-Dec-2030 | Fri 03-Jan-2031 | 4 (Dec 2, Jan 2) | cross-month + holiday |
+| Bravo Engineer | Saturday only | Sat 07-Dec-2030 | Sat 07-Dec-2030 | 0 | weekend day |
+| Bravo Engineer | One day | Tue 10-Dec-2030 | Tue 10-Dec-2030 | 1 | single day |
+| Bravo Engineer | Holiday only | Wed 25-Dec-2030 | Wed 25-Dec-2030 | 0 | holiday day |
+| bravo lower | Lower case | Thu 12-Dec-2030 | Thu 12-Dec-2030 | 1 | case-insensitive name sort |
+| Echo Engineer | Month edge | Fri 28-Feb-2031 | Tue 04-Mar-2031 | 3 (Feb 1, Mar 2) | split into otherwise empty months |
+| Foxtrot Engineer | Long leave | Fri 15-Nov-2030 | Sat 15-Feb-2031 | 64 (Nov 11, Dec 21, Jan 22, Feb 10) | multi-month |
+| Golf Engineer | Leap day | Thu 28-Feb-2036 | Mon 03-Mar-2036 | 3 (Feb 2, Mar 1) | 29-Feb counted |
+| Hotel Engineer | Annual leave | Mon 09-Dec-2030 | Tue 10-Dec-2030 | 2 | duplicate names |
+| Hotel Engineer | Annual leave | Mon 06-Jan-2031 | Mon 06-Jan-2031 | 1 | duplicate names |
+| India Engineer | Last day | Tue 31-Dec-2030 | Tue 31-Dec-2030 | 1 | month's last day only |
+| Delta Engineer | (none) | | | | work resource, no leave |
+| Steel (Material) | (none) | | | | skipped |
+| Travel (Cost) | Cost leave, 11-Dec-2030, if Project allows | | | | skipped |
 
-| Resource | Type | Leave name | Start | Finish | Working days lost | Why |
-|---|---|---|---|---|---|---|
-| Charlie Engineer | Work | Second leave | Mon 16-Dec-2030 | Tue 17-Dec-2030 | 2 | sort by start |
-| Charlie Engineer | Work | First leave | Mon 02-Dec-2030 | Tue 03-Dec-2030 | 2 | sort by start |
-| Charlie Engineer | Work | Over weekend | Fri 20-Dec-2030 | Mon 23-Dec-2030 | 2 | weekend skipped |
-| Alpha Engineer | Work | Holiday week | Mon 23-Dec-2030 | Fri 27-Dec-2030 | 4 | 25-Dec holiday skipped |
-| Alpha Engineer | Work | New year | Mon 30-Dec-2030 | Fri 03-Jan-2031 | 4 | cross-month + 01-Jan holiday |
-| Bravo Engineer | Work | Saturday only | Sat 07-Dec-2030 | Sat 07-Dec-2030 | 0 | weekend single day |
-| Bravo Engineer | Work | One day | Tue 10-Dec-2030 | Tue 10-Dec-2030 | 1 | single working day |
-| Bravo Engineer | Work | Holiday only | Wed 25-Dec-2030 | Wed 25-Dec-2030 | 0 | holiday single day |
-| Delta Engineer | Work | (none) | | | | work resource, no leave |
-| Steel | Material | (none - material has no calendar) | | | | skipped |
-| Travel | Cost | (none) | | | | skipped |
+Resources are added out of alphabetical order on purpose.
 
 ## Test plan, week part (dates relative to the run day)
 
-`Mon` = Monday of the week the suite runs in. Resource **Zulu Week Tester** (Work), so it
-sorts last. No public holidays are added near these dates.
+`Mon` = Monday of the week the suite runs in. No holidays near these dates. MS Project does
+not allow overlapping exceptions on one calendar, so the spanning leave has its own resource.
 
-| Leave name | Start | Finish | Expected colour | Why |
+| Resource | Leave name | Start | Finish | Expected colour |
 |---|---|---|---|---|
-| W inside this week | Mon+1 | Mon+2 | light red | R22 |
-| W spans both weeks | Mon-3 | Mon+9 | light red | R24, R25 |
-| W this Sunday | Mon+6 | Mon+6 | light red | boundary, end of this week |
-| W last Sunday | Mon-1 | Mon-1 | none | boundary, before this week |
-| W next Monday | Mon+7 | Mon+7 | light orange | boundary, start of next week |
-| W inside next week | Mon+8 | Mon+9 | light orange | R23 |
-| W next Sunday | Mon+13 | Mon+13 | light orange | boundary, end of next week |
-| W after next week | Mon+14 | Mon+15 | none | R26 |
+| Zulu Week Tester | W inside this week | Mon+1 | Mon+2 | light red |
+| Yankee Span Tester | W spans both weeks | Mon-3 | Mon+9 | light red |
+| Zulu Week Tester | W this Sunday | Mon+6 | Mon+6 | light red |
+| Zulu Week Tester | W last Sunday | Mon-1 | Mon-1 | none |
+| Zulu Week Tester | W next Monday | Mon+7 | Mon+7 | light orange |
+| Zulu Week Tester | W inside next week | Mon+8 | Mon+9 | light orange |
+| Zulu Week Tester | W next Sunday | Mon+13 | Mon+13 | light orange |
+| Zulu Week Tester | W after next week | Mon+14 | Mon+15 | none |
 
-## Cases checked by `Run-LeaveExportTests.ps1`
+## Run 1 - full plan
 
 ### Leaves sheet
-
-- **TC01** (R1, R2) Leaves has exactly 16 data rows (8 fixed + 8 week); no row for Delta,
-  Steel or Travel.
-- **TC02** (R3) A1:E1 = Resource Name, Leave / Exception Name, Start Date, Finish Date,
-  Working Days Lost; A1:E1 bold.
-- **TC03** (R4) C2 and D2 number format = `dd-mmm-yyyy ddd`.
-- **TC04** (R5) AutoFilter is on for Leaves.
+- **TC01** (R1, R2) 23 rows (15 fixed + 8 week); Delta, Steel, Travel absent.
+- **TC02** (R3) Headers Resource Name, Leave / Exception Name, Start Date, Finish Date, Working Days Lost; bold.
+- **TC03** (R4) C2, D2 formatted `dd-mmm-yyyy ddd`.
+- **TC04** (R5) AutoFilter on.
 - **TC05** (R7, R9) Holiday week = 4.
-- **TC06** (R7, R9, R16) New year = 4.
+- **TC06** (R7, R9) New year = 4.
 - **TC07** (R7) Over weekend = 2.
-- **TC08** (R10) Saturday only = 0, One day = 1, Holiday only = 0.
-- **TC09** (R7) First leave = 2, Second leave = 2.
-- **TC10** (R12) For every Leaves row, the number of LeaveDays rows whose col A = that row
-  number equals its Working Days Lost; every LeaveDays date is a weekday and is not
-  25-Dec-2030 or 01-Jan-2031.
-- **TC11** (R8) Holiday week is 4 (not 0), which proves the base calendar was used, not
-  the resource calendar.
+- **TC08** (R10) Saturday only 0, One day 1, Holiday only 0.
+- **TC09** (R7) First leave 2, Second leave 2.
+- **TC10** (R7, R39) Every fixed leave matches the table above (includes 64, leap day 3, both Annual leave rows).
+- **TC11** (R8) Holiday week is not 0 (base calendar used, not the resource calendar).
+- **TC12** (R12) LeaveDays: count per Leaves row = its days; every date is a weekday, not a holiday, and inside its own leave's Start..Finish; week leaves = their weekday count.
 
-### Monthly View - set-up and month pickers
+### Workbook shape and Monthly View set-up
+- **TC13** (R38) Exactly 4 sheets; LeaveDays and Lists hidden.
+- **TC14** (R13, R36) B1 and B2: list dropdown, source `=Lists!$A$1:$A$<n>`, `mmm-yyyy`, light yellow, both = current month.
+- **TC15** (R13) Lists runs month by month from the earliest to the latest leave month (Mar-2036) with no gaps.
+- **TC16** (R20, R37) A4 is a `=LET(` formula that spills; A3 hint present.
+- **TC17** (R34) No pivot tables.
+- **TC18** (R15) Spill header: Engineer | Leave / Exception | Start Date | Finish Date | Working Days in Period.
 
-- **TC12** (R13) B1 and B2 have a list dropdown; B1 = B2 = 1st of the current month
-  (the current month is in the list because of the week leaves).
-- **TC13** (R13) Hidden Lists sheet runs month by month from the earliest leave month to
-  Jan-2031 with no gaps.
-- **TC14** (R20) A4 holds a formula starting `=LET(` and it spills (A4.HasSpill = True).
-- **TC15** (R34) Monthly View has no pivot tables.
+### Monthly View results (script sets B1/B2 and recalculates; R14-R17, R21)
+- **TC19** Dec-2030: Alpha 6 (Holiday week 4, New year 2); Bravo Engineer 1 (Saturday only 0, One day 1, Holiday only 0); bravo lower 1; Charlie 6 (First 2, Second 2, Over weekend 2); Foxtrot 21; Hotel 2 (Annual leave 09-Dec, 2); India 1. In that order.
+- **TC20** Jan-2031: Alpha 2 (New year 2); Foxtrot 22; Hotel 1 (Annual leave 06-Jan, 1). India absent.
+- **TC21** Dec-2030 to Jan-2031: Alpha 8 (4, 4); Bravo 1; bravo lower 1; Charlie 6; Foxtrot 43; Hotel 3 (two Annual leave rows, 2 and 1); India 1. New year shown once.
+- **TC22** Feb-2031: Echo 1 (Month edge 1); Foxtrot 10.
+- **TC23** Mar-2031: Echo 2.
+- **TC24** Feb-2036: Golf 2; Mar-2036: Golf 1.
+- **TC25** (R18, R27) First list month with no test leave: "No leaves in this period", nothing spills, row 5 has no colour.
+- **TC26** (R19) From Jan-2031, To Dec-2030: "To month is before From month - pick again".
 
-### Monthly View - results for set periods (script sets B1/B2, recalculates)
+### Week colours (script shows the whole range; R22-R29, R35, R42)
+- **TC27** (R35) Monthly View C6:D6 formatted `dd-mmm-yyyy ddd`.
+- **TC28-TC35** One case per week leave in the table above, in that order; the whole row A:E must show the expected colour.
+- **TC36** (R26) All 15 far-future leave rows have no week colour.
+- **TC37** (R27) 11 engineer rows, all blue (RGB 221,235,247) and bold.
+- **TC38** (R27) Header row A4:E4 grey.
+- **TC39** (R28) "W inside this week" shows light red but its own fill is white, so the colour comes from the rule.
+- **TC40** (R29) D1/D2 legend is a formula, its text matches Excel's own `TEXT(...,"dd-mmm")` for this and next week, D1:E1 light red, D2:E2 light orange.
+- **TC41** (R24, R42) Rule order: this week (TODAY, +7, $C5, $D5, Stop If True), next week (+14, Stop If True), engineer ($A5, $B5="").
+- **TC42** (R22-R24, R28) The macro's own rule and legend formulas, with TODAY() pinned:
+  - today Wed 31-Dec-2025: leave 02-Jan to 06-Jan-2026 -> this-week rule TRUE (next also TRUE; red wins by order); leave 05-Jan-2026 -> this FALSE, next TRUE; legend "This week: 29-Dec to 04-Jan".
+  - today Sun 03-Jan-2027: leave 28-Dec-2026 -> this TRUE, next FALSE; leave 04-Jan-2027 -> this FALSE, next TRUE; leave 27-Dec-2026 -> both FALSE.
+- **TC43** (R2) If Project accepted "Cost leave" on the cost resource, it is not exported.
 
-- **TC16** (R14, R15, R16, R17, R21) From = To = Dec-2030. Expected spill, top to bottom:
+## Run 2 - plan with no leaves
+- **TC44** (R6) One work resource, no leaves: macro finishes (no error box within the time limit); Leaves A2 = "No leaves found on work resources."; no Monthly View.
 
-  | Engineer | Leave | Start | Finish | Days |
-  |---|---|---|---|---|
-  | Alpha Engineer | | | | 6 |
-  | | Holiday week | 23-Dec-2030 | 27-Dec-2030 | 4 |
-  | | New year | 30-Dec-2030 | 03-Jan-2031 | 2 |
-  | Bravo Engineer | | | | 1 |
-  | | Saturday only | 07-Dec-2030 | 07-Dec-2030 | 0 |
-  | | One day | 10-Dec-2030 | 10-Dec-2030 | 1 |
-  | | Holiday only | 25-Dec-2030 | 25-Dec-2030 | 0 |
-  | Charlie Engineer | | | | 6 |
-  | | First leave | 02-Dec-2030 | 03-Dec-2030 | 2 |
-  | | Second leave | 16-Dec-2030 | 17-Dec-2030 | 2 |
-  | | Over weekend | 20-Dec-2030 | 23-Dec-2030 | 2 |
+## Run 3 - current month not in the month list
+- **TC45** (R13) Only Alpha's Holiday week (Dec-2030): B1 = B2 = Dec-2030; Lists holds one month.
 
-- **TC17** (R16) From = To = Jan-2031: Alpha Engineer total 2; one row New year, 2.
-- **TC18** (R16, R17) From Dec-2030 to Jan-2031: Alpha total 8 (Holiday week 4,
-  New year 4); Bravo 1; Charlie 6; New year appears once, not twice.
-- **TC19** (R18) From = To = a month with no leaves (Jun-2028): A4 shows
-  "No leaves in this period" and nothing else spills.
-- **TC20** (R19) From Jan-2031, To Dec-2030: A4 shows
-  "To month is before From month - pick again".
+## Quick checks in `static_checks.py` (no Office needed)
 
-### Monthly View - week colours (script sets From = first list month, To = last)
+Each was proven by deliberately breaking a copy of the macro and watching the check fail.
 
-- **TC21** (R22) "W inside this week" row A:E is light red (RGB 255,199,206).
-- **TC22** (R24, R25) "W spans both weeks" row is light red.
-- **TC23** (R22) "W this Sunday" row is light red.
-- **TC24** (R26) "W last Sunday" row has no week colour.
-- **TC25** (R23) "W next Monday" row is light orange (RGB 255,224,178).
-- **TC26** (R23) "W inside next week" row is light orange.
-- **TC27** (R23) "W next Sunday" row is light orange.
-- **TC28** (R26) "W after next week" row has no week colour.
-- **TC29** (R26) All 8 fixed 2030-2031 leave rows have no week colour.
-- **TC30** (R27) Every engineer row is blue (RGB 221,235,247) and bold, never red/orange.
-- **TC31** (R27) Header row A4:E4 stays grey (RGB 217,217,217).
-- **TC32** (R29) D1 = "This week: <Mon dd-mmm> to <Mon+6 dd-mmm>", D2 = "Next week:
-  <Mon+7> to <Mon+13>"; D1:E1 light red, D2:E2 light orange.
-- **TC33** (R28) Rule check: the two week rules on A5:E2000 use TODAY() and come before
-  the engineer-row rule, both with Stop If True.
+- **SC01** (R30) Excel late-bound.
+- **SC02** (R31) `On Error Resume Next` only around `.Formula2` and inside `GetBaseCalendar`.
+- **SC03** (R20) A4 written with `.Formula2`; no `.Formula = f` anywhere.
+- **SC04** (R32) Rebuilt formula: brackets of each type match, quotes balance.
+- **SC05** (R32) Closing comment lists as many functions as the closing line has `)`.
+- **SC06** (R33) No `.Sort` / `.SortFields` anywhere.
+- **SC07** (R34) No InputBox or pivot tables.
+- **SC08** (R22, R23) Colours inside the week rules (not the legend) are light red / light orange.
+- **SC09** (R24, R27) Rule order this, next, engineer; each week rule has its own Stop If True.
+- **SC10** (R22, R23) Week rules compare $C5/$D5 with Monday-based TODAY() offsets +1/+7 and +8/+14.
+- **SC11** (R42) Monthly View is activated and A5 selected before any conditional format is added.
+- **SC12** (R2) The exceptions loop sits inside the work-resource filter.
 
-### Empty plan (second run)
-
-- **TC34** (R6) A plan with one work resource and no leaves: macro finishes without an
-  error box; Leaves A2 = "No leaves found on work resources."; no Monthly View sheet.
-
-## Cases checked by `static_checks.py` (no Office needed)
-
-- **SC01** (R30) No `New Excel.` and no early-bound `As Excel.` types; Excel made with
-  `CreateObject("Excel.Application")`.
-- **SC02** (R31) `On Error Resume Next` appears exactly twice: once before `.Formula2`,
-  once inside `GetBaseCalendar`.
-- **SC03** (R20) The Monthly View formula is written with `.Formula2`, never `.Formula =`
-  on A4.
-- **SC04** (R32) The built formula string (rebuilt from the VBA lines) has balanced
-  brackets, never closes more than it opened, and quotes are balanced.
-- **SC05** (R32) The closing comment lists as many functions as there are `)` in the
-  final closing line.
-- **SC06** (R33) No `.Sort` call on the Leaves sheet.
-- **SC07** (R34) No `InputBox`, no `PivotTable`, no `PivotCaches`.
-- **SC08** (R22, R23) Week rule colours are RGB(255, 199, 206) and RGB(255, 224, 178).
-- **SC09** (R24, R33) Week rules are added before the engineer-row rule, each with
-  `.StopIfTrue = True`.
-- **SC10** (R22, R23) Week rules use `TODAY()-WEEKDAY(TODAY(),2)` with offsets
-  +1/+7 (this week) and +8/+14 (next week).
+## Not testable by running (code review only)
+- R11 time portions (Project exceptions carry no time), R20 fallback message on non-365
+  Excel, R40 project-calendar fallback, R41 tie order. Known limitation: run-date
+  sensitive only if the suite is run in Nov-2030 or later (week leaves would meet the
+  fixed ones) or across midnight from Sunday into Monday.

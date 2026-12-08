@@ -71,6 +71,9 @@ Option Explicit
 '     StopIfTrue. Legend in D1:E2 is a live TODAY() formula. Overlap (not "date falls
 '     in week") was chosen so a long leave spanning the week is not missed.
 '     FormatConditions Formula1 is read in the Excel UI language - English assumed.
+'   * Before adding ANY conditional format, Monthly View A5 is selected: Excel resolves
+'     relative refs in Formula1 against the active cell. Found by the judge review on
+'     08-Dec-2026; without it rows can be coloured from the row 4 below them.
 '   * Dates are wrapped in INT() / CLng(Int()) everywhere to strip time portions that
 '     Project may return on Start/Finish.
 '   * Excel is late-bound (CreateObject, As Object) so no Excel reference is needed in
@@ -301,6 +304,10 @@ Sub ExportResourceLeavesToExcel()
     ' TODAY()-WEEKDAY(TODAY(),2)+1. ISNUMBER($C5) skips engineer/header/message rows.
     ' Rules are added in priority order: this week first with StopIfTrue, so a leave
     ' that touches both weeks stays light red.
+    ' Excel reads relative refs ($C5, $D5, $A5, $B5) in a conditional format relative to
+    ' the ACTIVE CELL, not the range's top-left. Select A5 first so row 5 means row 5.
+    xlMonth.Activate
+    xlMonth.Range("A5").Select
     With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
             Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+7," & _
                       "$D5>=TODAY()-WEEKDAY(TODAY(),2)+1)")   ' 2 = xlExpression: this week
