@@ -38,9 +38,6 @@ On most days I press Close and start the stand-up. 🚀 When I need the full pic
 🔓 It's open source (MIT licence), so feel free to use it, copy it and adapt it for your own resource pool:
 👉 https://github.com/deepakjoseph08/pmo-productivity/tree/main/ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability
 
-🔍 The change itself, with the 55 checks:
-👉 https://github.com/deepakjoseph08/pmo-productivity/pull/2
-
 💬 What is the one question you open a report for every morning?
 
 #QuickPMO #ProjectManagement #PMO #MSProject #Productivity #OpenSource
