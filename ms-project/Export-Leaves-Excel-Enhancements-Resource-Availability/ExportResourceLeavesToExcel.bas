@@ -66,7 +66,7 @@ Option Explicit
 '   * Engineer-row styling is a Conditional Format rule (A filled AND B empty) on
 '     A5:E2000, because spilled ranges cannot carry their own formatting.
 '   * Week highlights (user's choice, 08-Dec-2026): leave rows that OVERLAP this week
-'     (Mon-Sun) are amber, next week green; this week wins if both. Also Conditional
+'     (Mon-Sun) are light red, next week light orange; this week wins if both. Also Conditional
 '     Format rules on A5:E2000 using TODAY(), added BEFORE the engineer-row rule with
 '     StopIfTrue. Legend in D1:E2 is a live TODAY() formula. Overlap (not "date falls
 '     in week") was chosen so a long leave spanning the week is not missed.
@@ -295,22 +295,22 @@ Sub ExportResourceLeavesToExcel()
     xlMonth.Range("A4:E4").Interior.Color = RGB(217, 217, 217)
     xlMonth.Range("C5:D2000").NumberFormat = DATE_FMT
 
-    ' Week highlights (added 08-Dec-2026). A leave row turns amber if ANY day of it
-    ' overlaps this week (Mon-Sun), green if it overlaps next week only. Uses TODAY(),
+    ' Week highlights (added 08-Dec-2026). A leave row turns light red if ANY day of it
+    ' overlaps this week (Mon-Sun), light orange if it overlaps next week only. Uses TODAY(),
     ' so the colours move on their own each Monday with no rerun. Weeks start Monday:
     ' TODAY()-WEEKDAY(TODAY(),2)+1. ISNUMBER($C5) skips engineer/header/message rows.
     ' Rules are added in priority order: this week first with StopIfTrue, so a leave
-    ' that touches both weeks stays amber.
+    ' that touches both weeks stays light red.
     With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
             Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+7," & _
                       "$D5>=TODAY()-WEEKDAY(TODAY(),2)+1)")   ' 2 = xlExpression: this week
-        .Interior.Color = RGB(255, 230, 153)
+        .Interior.Color = RGB(255, 199, 206)
         .StopIfTrue = True
     End With
     With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
             Formula1:="=AND(ISNUMBER($C5),$C5<=TODAY()-WEEKDAY(TODAY(),2)+14," & _
                       "$D5>=TODAY()-WEEKDAY(TODAY(),2)+8)")   ' 2 = xlExpression: next week
-        .Interior.Color = RGB(198, 239, 206)
+        .Interior.Color = RGB(255, 224, 178)
         .StopIfTrue = True
     End With
     ' Live legend for the two colours (top right, beside the month pickers)
@@ -318,8 +318,8 @@ Sub ExportResourceLeavesToExcel()
         "&"" to ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+7,""dd-mmm"")"
     xlMonth.Range("D2").Formula = "=""Next week: ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+8,""dd-mmm"")" & _
         "&"" to ""&TEXT(TODAY()-WEEKDAY(TODAY(),2)+14,""dd-mmm"")"
-    xlMonth.Range("D1:E1").Interior.Color = RGB(255, 230, 153)
-    xlMonth.Range("D2:E2").Interior.Color = RGB(198, 239, 206)
+    xlMonth.Range("D1:E1").Interior.Color = RGB(255, 199, 206)
+    xlMonth.Range("D2:E2").Interior.Color = RGB(255, 224, 178)
 
     With xlMonth.Range("A5:E2000").FormatConditions.Add(Type:=2, _
             Formula1:="=AND($A5<>"""",$B5="""")")   ' 2 = xlExpression: engineer rows
