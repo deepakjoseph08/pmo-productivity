@@ -139,7 +139,7 @@ function New-TestCalendar($proj) {
     # A clean calendar: Project's default Mon-Fri week, none of Global.MPT's holidays.
     [void]$pj.BaseCalendarCreate($CAL)
     $cal = $proj.BaseCalendars.Item($CAL)
-    for ($i = $cal.Exceptions.Count; $i -ge 1; $i--) { $cal.Exceptions.Item($i).Delete() }
+    for ($i = $cal.Exceptions.Count; $i -ge 1; $i--) { [void]$cal.Exceptions.Item($i).Delete() }
     return $cal
 }
 function Add-Res($proj, [string]$name) {
@@ -150,7 +150,7 @@ function Add-Res($proj, [string]$name) {
 function Run-MacroInNewPlan([scriptblock]$build) {
     [void]$pj.FileNew()
     $proj = $pj.ActiveProject
-    & $build $proj
+    & $build $proj | Out-Null   # keep the build block's output out of the return value
     # Preferred: load the macro from this repo into the throwaway plan. If Project blocks
     # access to its VBA editor from a script, fall back to the copy in Global.MPT.
     $script:macroName = $TEST_MACRO
@@ -172,7 +172,7 @@ function Run-MacroInNewPlan([scriptblock]$build) {
         Start-Sleep -Seconds $sec
         if (-not (Test-Path $flag)) { Stop-Process -Name WINPROJ, EXCEL -Force -ErrorAction SilentlyContinue; 'killed' }
     }
-    try { $pj.Macro($script:macroName) }
+    try { [void]$pj.Macro($script:macroName) }
     catch { throw "The macro did not finish within $MacroTimeoutSeconds s or raised an error (likely its 'Leave export failed' box). $($_.Exception.Message)" }
     finally { New-Item -ItemType File -Path $flag -Force | Out-Null; Stop-Job $dog -ErrorAction SilentlyContinue; Remove-Job $dog -Force -ErrorAction SilentlyContinue; Remove-Item $flag -ErrorAction SilentlyContinue }
 
