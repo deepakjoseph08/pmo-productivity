@@ -203,9 +203,22 @@ silent = re.search(r"Sub ExportResourceLeavesToExcel_Silent\(\)\s*\n\s*RunLeaveE
 fail_blk = code[code.index("\nFail:"):] if "\nFail:" in code else ""
 fail_ok = re.search(r"msg = Err\.Description\s*\n\s*ShowProgress \"\"", fail_blk) is not None
 resets = len(re.findall(r'ShowProgress ""', code))
-check("SC14 Main shows summary, Silent does not; status bar reset on all 3 exits",
+check("SC14 Main shows the quick view, Silent does not; status bar reset on all 3 exits",
       bool(main) and bool(silent) and fail_ok and resets >= 3 and "If showSummary Then" in code,
       f"main={bool(main)} silent={bool(silent)} fail={fail_ok} resets={resets}")
+
+# SC15 Excel is only started after the quick view, and Close exits before it
+qv_call = code.find("AskQuickView(nLv")
+xl_start = code.find('CreateObject("Excel.Application")')
+close_exit = re.search(r"If Not AskQuickView\(.*?Then Exit Sub", code, re.S)
+check("SC15 Excel starts only after the quick view; Close skips Excel",
+      0 < qv_call < xl_start and close_exit is not None)
+
+# SC16 form reached late-bound with a text fallback, so the module compiles without it
+check("SC16 Quick-view form is late-bound with a Yes/No fallback",
+      'UserForms.Add("frmLeaveQuickView")' in code
+      and not re.search(r"\bfrmLeaveQuickView\.", code) and "New frmLeaveQuickView" not in code
+      and re.search(r"NoForm:.*vbYesNo", code, re.S) is not None)
 
 width = max(len(c) for c, _, _ in results)
 fails = 0

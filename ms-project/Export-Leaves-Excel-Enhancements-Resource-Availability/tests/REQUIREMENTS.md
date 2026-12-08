@@ -96,7 +96,18 @@ Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08
 - **R44** While running, Project's status bar shows live progress ("reading engineer i of n
   (name)...", "building the Monthly View..."), and is handed back to Project on every exit,
   including errors.
-- **R45** ExportResourceLeavesToExcel ends with a summary box: time taken, engineers with
-  leave, leaves exported, working days lost, engineers on leave this week and next week
-  (Monday to Sunday, same weeks as the colours). ExportResourceLeavesToExcel_Silent does the
-  same export with no box; the automated tests use it.
+- **R45** (replaced 08-Dec-2026 by R46-R50) The earlier end-of-run summary box.
+- **R46** ExportResourceLeavesToExcel first reads every leave into memory, then shows a
+  "Who is on leave" window before any Excel is started.
+- **R47** The window has an ON LEAVE TODAY table (red heading; leaves covering today,
+  sorted by engineer) and an ALSO OUT THIS WEEK table (orange heading; other leaves
+  overlapping Monday-Sunday of this week, sorted by start date). Columns: Engineer, Leave,
+  From, To, Back on (first base-calendar working day after the leave). Empty table shows
+  "Nobody". A line gives next week's engineer count; a subtitle gives file name, engineers
+  checked, leaves, working days lost and read time.
+- **R48** "Export to Excel" (Enter) builds the same Excel report as before; "Close" (Esc,
+  or the window's X) ends with no Excel started.
+- **R49** If the form file is not imported, the same content appears in a Yes/No text box
+  (Yes = export), so the macro never breaks. The form is reached late-bound.
+- **R50** ExportResourceLeavesToExcel_Silent shows no window and always builds Excel;
+  the Excel output is identical to before (Leaves/LeaveDays now written in one block each).
