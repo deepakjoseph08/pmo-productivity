@@ -1,7 +1,7 @@
 # Leave export macro - test cases and expected answers
 
-Status: **GOLD STANDARD** for TC01-TC46 / SC01-SC14 (signed off by Deepak on 08-Dec-2026).
-TC47-TC55, SC15-SC16 added later the same day for the quick view - awaiting sign-off. Expected answers were
+Status: **GOLD STANDARD** for TC01-TC55 / SC01-SC16 (TC01-TC46 / SC01-SC14 signed off by Deepak
+on 08-Dec-2026; TC47-TC55 / SC15-SC16 for the quick view signed off by him the same evening). Expected answers were
 worked by hand, recomputed independently by a judge agent, and matched by real MS Project +
 Excel 365 on Deepak's PC (last run 08-Dec-2026 at commit 6155a8e with the built window:
 55 of 55, exit code 0; quick checks 16 of 16). Rerun both scripts after ANY change to the macro; change an expected answer only
