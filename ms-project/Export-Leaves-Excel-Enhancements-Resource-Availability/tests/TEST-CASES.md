@@ -5,7 +5,7 @@ independently and found correct; script bugs and gaps fixed). Becomes the gold s
 once Deepak signs off the expected answers below.
 
 Last full run: 08-Dec-2026 on Deepak's PC, MS Project + Excel 365, macro at commit
-8f40c90: **46 of 46 passed**; quick checks 13 of 13. (Earlier run at a225a1f: 45 of 45.)
+65c4be5: **46 of 46 passed**, exit code 0; quick checks 14 of 14. (Earlier: 8f40c90 46/46, a225a1f 45/45.)
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 
