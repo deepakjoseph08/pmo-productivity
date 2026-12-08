@@ -1,17 +1,18 @@
 # Leave export macro - test cases and expected answers
 
-Status: **GOLD STANDARD** - signed off by Deepak on 08-Dec-2026. Expected answers were
+Status: **GOLD STANDARD** for TC01-TC55 / SC01-SC16 (TC01-TC46 / SC01-SC14 signed off by Deepak
+on 08-Dec-2026; TC47-TC55 / SC15-SC16 for the quick view signed off by him the same evening). Expected answers were
 worked by hand, recomputed independently by a judge agent, and matched by real MS Project +
-Excel 365 on Deepak's PC (last run at commit 65c4be5: 46 of 46, exit code 0; quick checks
-14 of 14). Rerun both scripts after ANY change to the macro; change an expected answer only
+Excel 365 on Deepak's PC (last run 08-Dec-2026 at commit 6155a8e with the built window:
+55 of 55, exit code 0; quick checks 16 of 16). Rerun both scripts after ANY change to the macro; change an expected answer only
 with Deepak's agreement.
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 
 | Script | Where it runs | Cases |
 |---|---|---|
-| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC14 |
-| `Run-LeaveExportTests.ps1` | Windows PC with MS Project desktop + Excel 365 | TC01-TC46 |
+| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC16 |
+| `Run-LeaveExportTests.ps1` | Windows PC with MS Project desktop + Excel 365 | TC01-TC55 |
 
 ## Test plan the PowerShell script builds (fixed part, far-future dates)
 
@@ -109,6 +110,19 @@ not allow overlapping exceptions on one calendar, so the spanning leave has its 
 - **TC46** (R43) Run 1 opens a blank plan AFTER the test pool, so the blank one is in front when the macro runs. The export must still come from the pool (23 rows), proving `ThisProject` is used.
 - **TC43** (R2) If Project accepted "Cost leave" on the cost resource, it is not exported.
 
+### Quick-view window (R46-R49), via `tests/QuickViewSelfTest.bas` imported with the form
+Sample week Mon 08-Dec-2025, today Wed 10-Dec-2025. Leaves: Zed 08-12 Dec (back 15-Dec),
+Amy 10-10 Dec (back 11-Dec), Bob 11-12 Dec, Cat 05-09 Dec, Dan 15-16 Dec, Eve 01-05 Dec.
+- **TC47** Form files frmLeaveQuickView.frm + .frx are in the repo next to the macro.
+- **TC48 (QV01)** Today = Amy, Zed (sorted by name).
+- **TC49 (QV02)** Rest of week = Cat, Bob (sorted by start); Dan and Eve not listed.
+- **TC50 (QV03)** Amy's row: Sick | Wed 10-Dec | Wed 10-Dec | Thu 11-Dec.
+- **TC51 (QV04)** On Saturday 13-Dec: nobody today; all 4 week leaves in the week list.
+- **TC52 (QV05)** Window shows 2 + 2 rows, 5 columns, Amy first.
+- **TC53 (QV06)** Headings, title and next-week line filled.
+- **TC54 (QV07)** Export not chosen until pressed; Export = Enter, Close = Esc.
+- **TC55 (QV08)** An empty table shows "Nobody".
+
 ## Run 2 - plan with no leaves
 - **TC44** (R6) One work resource, no leaves: macro finishes (no error box within the time limit); Leaves A2 = "No leaves found on work resources."; no Monthly View.
 
@@ -132,10 +146,12 @@ Each was proven by deliberately breaking a copy of the macro and watching the ch
 - **SC11** (R42) Monthly View is activated and A5 selected before any conditional format is added.
 - **SC12** (R2) The exceptions loop sits inside the work-resource filter.
 - **SC13** (R43) The code uses `ThisProject` and never `ActiveProject`.
-- **SC14** (R44, R45) Main macro shows the summary, Silent does not; status bar reset on all three exits; the error text is kept before the reset.
+- **SC14** (R44, R50) Main macro shows the quick view, Silent does not; status bar reset on all three exits; the error text is kept before the reset.
+- **SC15** (R46, R48) Excel is only started after the quick view, and Close exits before it.
+- **SC16** (R49) The form is reached late-bound (UserForms.Add) with a Yes/No text fallback.
 
 ## Checked by hand (a modal box would stop the automated run)
-- **MC01** (R44, R45) Run ExportResourceLeavesToExcel on Resources_File.mpp: the status bar shows progress, then the summary box shows sensible numbers; after OK, Excel comes to the front and the status bar is back to normal.
+- **MC01** (R44, R46-R48) Run ExportResourceLeavesToExcel on Resources_File.mpp: the status bar shows progress; the window lists the right people for today and this week; Close ends with no Excel; running again and pressing Export opens the report; the status bar is back to normal.
 
 ## Not testable by running (code review only)
 - R11 time portions (Project exceptions carry no time), R20 fallback message on non-365
