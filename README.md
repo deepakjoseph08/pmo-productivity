@@ -176,3 +176,7 @@ An enhanced version of the export above. One run in MS Project builds a workbook
 **Setup:** in MS Project press **`Alt + F11`**, then either **File > Import File...** and pick the `.bas`, or **Insert > Module** and paste the code *without* the first `Attribute VB_Name` line. Put it in **ProjectGlobal (Global.MPT)** to use it in every plan.
 
 **Known limitations:** recurring exceptions are treated as every day between Start and Finish; a partial working day counts as one day; engineers with a non-standard personal work week are measured against the base calendar.
+
+## Licence
+
+Open source under the [MIT License](LICENSE). You are free to use, copy and adapt these macros. They come with no warranty.
