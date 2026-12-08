@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Leak guard: blocks a commit if any staged file holds a term from the
+# private redaction map, or an email, user folder path, web link or ticket key.
+#
+# One-time setup in this repo:
+#   git config core.hooksPath .githooks
+#   git config pmo.redactionMap "/full/path/to/redaction_map.private.json"
+# (or set the PMO_REDACTION_MAP environment variable instead)
+#
+# To skip in a real emergency: git commit --no-verify  (you own the risk).
+
+set -u
+MAP="${PMO_REDACTION_MAP:-$(git config --get pmo.redactionMap || true)}"
+if [ -z "$MAP" ]; then
+  echo "Leak guard: STOPPED - no private map set."
+  echo "Run: git config pmo.redactionMap \"/full/path/to/redaction_map.private.json\""
+  exit 1
+fi
+
+PY=$(command -v python3 || command -v python)
+if [ -z "$PY" ]; then
+  echo "Leak guard: STOPPED - Python 3 not found."
+  exit 1
+fi
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# Check the staged version of each file, not the working copy.
+git diff --cached --name-only --diff-filter=ACMR -z | while IFS= read -r -d '' f; do
+  mkdir -p "$TMP/$(dirname "$f")"
+  git show ":$f" > "$TMP/$f" 2>/dev/null
+done
+
+if [ -z "$(ls -A "$TMP")" ]; then
+  exit 0
+fi
+
+ROOT=$(git rev-parse --show-toplevel)
+"$PY" "$ROOT/tools/skill-publisher/publish_skills.py" scan --map "$MAP" "$TMP"
+status=$?
+if [ $status -ne 0 ]; then
+  echo ""
+  echo "Commit blocked by the leak guard. Fix the lines above, re-stage, and commit again."
+fi
+exit $status

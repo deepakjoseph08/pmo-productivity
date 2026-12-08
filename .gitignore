@@ -1,0 +1,9 @@
+# Private redaction maps hold real names. They must never be committed.
+*.private.json
+redaction_map*.json
+!tools/skill-publisher/redaction_map.example.json
+
+# Local scratch
+__pycache__/
+*.pyc
+.DS_Store
