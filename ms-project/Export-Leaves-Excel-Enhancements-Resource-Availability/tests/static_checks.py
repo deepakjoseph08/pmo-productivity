@@ -52,14 +52,21 @@ check("SC01 Excel is late-bound",
       and not re.search(r"\bAs\s+(New\s+)?Excel\.", code)
       and not re.search(r"\bNew\s+Excel\.", code))
 
-# SC02 On Error Resume Next only twice, in the right places
+# SC02 On Error Resume Next only in three known places
 oern = [i for i, l in enumerate(code_lines) if re.search(r"On Error Resume Next", l)]
-ok2 = len(oern) == 2
+
+
+def owner(i):
+    return next(code_lines[j] for j in range(i, -1, -1) if re.search(r"^\s*(Private\s+|Public\s+)?(Sub|Function)\b", code_lines[j]))
+
+
+ok2 = len(oern) == 3
 if ok2:
-    after_first = "\n".join(code_lines[oern[0]:oern[0] + 3])
-    func_start = max(i for i, l in enumerate(code_lines[:oern[1] + 1]) if re.search(r"\bFunction\b|\bSub\b", l))
-    ok2 = ".Formula2" in after_first and "GetBaseCalendar" in code_lines[func_start]
-check("SC02 On Error Resume Next only around .Formula2 and in GetBaseCalendar", ok2,
+    first_block = "\n".join(code_lines[oern[0]:oern[0] + 3])
+    owners = [owner(i) for i in oern]
+    ok2 = (".Formula2" in first_block and "RunLeaveExport" in owners[0]
+           and any("GetBaseCalendar" in o for o in owners[1:]) and any("ShowProgress" in o for o in owners[1:]))
+check("SC02 On Error Resume Next only around .Formula2, GetBaseCalendar, ShowProgress", ok2,
       f"found {len(oern)}")
 
 # SC03 Formula2 on A4
@@ -188,6 +195,17 @@ check("SC12 Exceptions loop sits inside the work-resource filter", bool(m12))
 # SC13 export is locked to the file the code lives in (resource pool), never the front window
 check("SC13 Uses ThisProject, never ActiveProject",
       "ThisProject.Resources" in code and "ActiveProject" not in code)
+
+# SC14 progress + summary wiring: main shows the summary, Silent does not, status bar
+# reset on every exit, and Fail keeps the error text before resetting the status bar
+main = re.search(r"Sub ExportResourceLeavesToExcel\(\)\s*\n\s*RunLeaveExport True", code)
+silent = re.search(r"Sub ExportResourceLeavesToExcel_Silent\(\)\s*\n\s*RunLeaveExport False", code)
+fail_blk = code[code.index("\nFail:"):] if "\nFail:" in code else ""
+fail_ok = re.search(r"msg = Err\.Description\s*\n\s*ShowProgress \"\"", fail_blk) is not None
+resets = len(re.findall(r'ShowProgress ""', code))
+check("SC14 Main shows summary, Silent does not; status bar reset on all 3 exits",
+      bool(main) and bool(silent) and fail_ok and resets >= 3 and "If showSummary Then" in code,
+      f"main={bool(main)} silent={bool(silent)} fail={fail_ok} resets={resets}")
 
 width = max(len(c) for c, _, _ in results)
 fails = 0

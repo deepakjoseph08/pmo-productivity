@@ -62,10 +62,11 @@ if (Get-Process -Name EXCEL, WINPROJ -ErrorAction SilentlyContinue) {
 if (-not (Test-Path $BasPath)) { Write-Host "Macro file not found: $BasPath" -ForegroundColor Yellow; exit 2 }
 
 # ---------- Prepare a uniquely named copy of the macro ----------
-$TEST_MACRO = 'TEST_ExportResourceLeavesToExcel'
+$TEST_MACRO = 'TEST_ExportResourceLeavesToExcel_Silent'   # silent: no summary box to block the run
 $body = (Get-Content -Raw -Path $BasPath) -replace "`r`n", "`n"
 $body = ($body -split "`n" | Where-Object { $_ -notmatch '^Attribute VB_Name' }) -join "`r`n"
-$body = $body -replace 'Sub ExportResourceLeavesToExcel\(', "Sub $TEST_MACRO("
+$body = $body -replace 'Sub ExportResourceLeavesToExcel\(', 'Sub TEST_ExportResourceLeavesToExcel('
+$body = $body -replace 'Sub ExportResourceLeavesToExcel_Silent\(', "Sub $TEST_MACRO("
 $body = "Attribute VB_Name = `"LeaveExportUnderTest`"`r`n" + $body
 $tmpBas = Join-Path $env:TEMP 'LeaveExportUnderTest.bas'
 [IO.File]::WriteAllText($tmpBas, $body, [Text.Encoding]::Default)
@@ -161,7 +162,7 @@ function Run-MacroInNewPlan([scriptblock]$build, [switch]$DecoyInFront) {
     $script:macroName = $TEST_MACRO
     try { [void]$proj.VBProject.VBComponents.Import($tmpBas) }
     catch {
-        $script:macroName = 'ExportResourceLeavesToExcel'
+        $script:macroName = 'ExportResourceLeavesToExcel_Silent'
         if (-not $script:warnedGlobal) {
             $script:warnedGlobal = $true
             Write-Host "NOTE: Project would not let the script load the macro from the repo ($($_.Exception.Message))." -ForegroundColor Yellow

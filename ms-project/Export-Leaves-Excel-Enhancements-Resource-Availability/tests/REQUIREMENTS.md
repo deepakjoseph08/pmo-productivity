@@ -93,3 +93,10 @@ Status: REVIEWED by the judge agent on 08-Dec-2026 and updated. Not yet signed o
 - **R43** The export always reads the resource pool file the macro is saved in
   (`ThisProject`), never whichever plan window is in front (`ActiveProject`). The macro
   lives in Resources_File.mpp, not Global.MPT (Deepak, 08-Dec-2026).
+- **R44** While running, Project's status bar shows live progress ("reading engineer i of n
+  (name)...", "building the Monthly View..."), and is handed back to Project on every exit,
+  including errors.
+- **R45** ExportResourceLeavesToExcel ends with a summary box: time taken, engineers with
+  leave, leaves exported, working days lost, engineers on leave this week and next week
+  (Monday to Sunday, same weeks as the colours). ExportResourceLeavesToExcel_Silent does the
+  same export with no box; the automated tests use it.

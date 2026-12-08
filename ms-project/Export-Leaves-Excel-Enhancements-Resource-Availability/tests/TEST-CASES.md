@@ -11,7 +11,7 @@ Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 
 | Script | Where it runs | Cases |
 |---|---|---|
-| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC13 |
+| `static_checks.py` | GitHub, on every pull request; any PC with Python | SC01-SC14 |
 | `Run-LeaveExportTests.ps1` | Windows PC with MS Project desktop + Excel 365 | TC01-TC46 |
 
 ## Test plan the PowerShell script builds (fixed part, far-future dates)
@@ -121,7 +121,7 @@ not allow overlapping exceptions on one calendar, so the spanning leave has its 
 Each was proven by deliberately breaking a copy of the macro and watching the check fail.
 
 - **SC01** (R30) Excel late-bound.
-- **SC02** (R31) `On Error Resume Next` only around `.Formula2` and inside `GetBaseCalendar`.
+- **SC02** (R31) `On Error Resume Next` only around `.Formula2`, inside `GetBaseCalendar` and inside `ShowProgress`.
 - **SC03** (R20) A4 written with `.Formula2`; no `.Formula = f` anywhere.
 - **SC04** (R32) Rebuilt formula: brackets of each type match, quotes balance.
 - **SC05** (R32) Closing comment lists as many functions as the closing line has `)`.
@@ -133,6 +133,10 @@ Each was proven by deliberately breaking a copy of the macro and watching the ch
 - **SC11** (R42) Monthly View is activated and A5 selected before any conditional format is added.
 - **SC12** (R2) The exceptions loop sits inside the work-resource filter.
 - **SC13** (R43) The code uses `ThisProject` and never `ActiveProject`.
+- **SC14** (R44, R45) Main macro shows the summary, Silent does not; status bar reset on all three exits; the error text is kept before the reset.
+
+## Checked by hand (a modal box would stop the automated run)
+- **MC01** (R44, R45) Run ExportResourceLeavesToExcel on Resources_File.mpp: the status bar shows progress, then the summary box shows sensible numbers; after OK, Excel comes to the front and the status bar is back to normal.
 
 ## Not testable by running (code review only)
 - R11 time portions (Project exceptions carry no time), R20 fallback message on non-365
