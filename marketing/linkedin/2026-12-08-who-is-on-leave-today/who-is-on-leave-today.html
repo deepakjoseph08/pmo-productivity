@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1080px;height:1350px;font-family:"Segoe UI","Inter","Helvetica Neue",Arial,sans-serif;background:#f7f5f2;color:#1f2937;padding:64px 72px;display:flex;flex-direction:column}
+.tag{display:inline-block;background:#4f46e5;color:#fff;font-weight:700;font-size:26px;padding:8px 18px;border-radius:999px;align-self:flex-start}
+h1{font-size:64px;line-height:1.08;margin:22px 0 10px;font-weight:800;letter-spacing:-1px}
+.sub{font-size:28px;color:#6b7280;margin-bottom:30px}
+.lbl{font-size:24px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:14px}
+.pain .lbl{color:#b91c1c}.sol .lbl{color:#15803d}
+.steps{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.step{flex:1;background:#fff;border:2px solid #fecaca;border-radius:16px;padding:16px 14px;font-size:24px;font-weight:600;text-align:center;height:104px;display:flex;align-items:center;justify-content:center}
+.arrow{font-size:30px;color:#9ca3af}
+.time{font-size:30px;font-weight:800;color:#b91c1c;margin-bottom:28px}
+.win{background:#fff;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.12);overflow:hidden;border:1px solid #e5e7eb}
+.bar{background:#e5e7eb;padding:12px 20px;font-size:22px;font-weight:600;color:#374151;display:flex;justify-content:space-between}
+.inner{padding:22px 26px}
+.title{font-size:32px;font-weight:800;margin-bottom:4px}.muted{font-size:21px;color:#6b7280;margin-bottom:16px}
+.sec{font-size:23px;font-weight:700;padding:8px 14px;border-radius:8px;margin:10px 0 6px}
+.red{background:#ffc7ce;color:#7f1d1d}.orange{background:#ffe0b2;color:#7c2d12}
+table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:21px}td{padding:6px 14px;border-bottom:1px solid #f1f5f9}
+th{padding:4px 14px;text-align:left;font-size:17px;color:#9ca3af;font-weight:600;text-transform:uppercase}
+.btns{display:flex;justify-content:flex-end;gap:12px;margin-top:16px}
+.b{padding:10px 22px;border-radius:8px;font-size:21px;font-weight:700}
+.b1{background:#2f5496;color:#fff}.b2{background:#f3f4f6;color:#374151;border:1px solid #d1d5db}
+.time2{font-size:30px;font-weight:800;color:#15803d;margin-top:18px}
+.code{margin-top:auto;margin-bottom:22px;background:#111827;color:#fff;border-radius:14px;padding:18px 24px;display:flex;gap:18px;align-items:center;font-size:26px}.cl{background:#22c55e;color:#052e16;font-weight:800;padding:4px 12px;border-radius:8px;font-size:22px}.cu{font-family:Consolas,Menlo,monospace;font-weight:600}
+.foot{font-size:24px;color:#6b7280;display:flex;justify-content:space-between}
+</style></head><body>
+<span class="tag">#QuickPMO</span>
+<h1>Who is on leave today?</h1>
+<div class="sub">One question at stand-up. It should not take two minutes.</div>
+<div class="pain"><div class="lbl">Before</div>
+<div class="steps"><div class="step">HR portal</div><div class="arrow">→</div><div class="step">Month calendar</div><div class="arrow">→</div><div class="step">Export to Excel</div><div class="arrow">→</div><div class="step">Scroll and spot</div></div>
+<div class="time">About 2 minutes of juggling</div></div>
+<div class="sol"><div class="lbl">After</div>
+<div class="win"><div class="bar"><span>Who is on leave</span><span>✕</span></div><div class="inner">
+<div class="title">Who is on leave</div><div class="muted">Wed 10-Dec · read from the resource pool</div>
+<div class="sec red">On leave today (2)</div>
+<table><colgroup><col style="width:30%"><col style="width:40%"><col style="width:30%"></colgroup><tr><th>Engineer</th><th>Leave</th><th>Back on</th></tr><tr><td>Amy</td><td>Sick leave</td><td>Thu 11-Dec</td></tr><tr><td>Zed</td><td>Annual leave</td><td>Mon 15-Dec</td></tr></table>
+<div class="sec orange">Later this week (2)</div>
+<table><colgroup><col style="width:30%"><col style="width:40%"><col style="width:30%"></colgroup><tr><td>Cat</td><td>Annual leave</td><td>Fri 12-Dec</td></tr><tr><td>Bob</td><td>Comp off</td><td>Mon 15-Dec</td></tr></table>
+<div class="btns"><span class="b b2">Close</span><span class="b b1">Export to Excel</span></div>
+</div></div>
+<div class="time2">One click. Answer on screen. Excel only if I ask.</div></div>
+<div class="code"><span class="cl">See the code</span><span class="cu">github.com/deepakjoseph08/pmo-productivity</span></div>
+<div class="foot"><span>MS Project resource pool + one macro</span><span>Deepak Joseph</span></div>
+</body></html>
