@@ -466,7 +466,7 @@ try {
     }
 
     Close-AllExcel
-    try { $pj.FileCloseEx(0) } catch { $pj.FileClose(0) }   # 0 = pjDoNotSave
+    try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }   # 0 = pjDoNotSave
 
     # ================= Run 2: plan with no leaves =================
     $xl = Run-MacroInNewPlan { param($proj) [void](New-TestCalendar $proj); [void](Add-Res $proj 'Empty Engineer') }
@@ -475,7 +475,7 @@ try {
     $a2 = $wb2.Worksheets.Item('Leaves').Range('A2').Text
     Check 'TC44 Empty plan: message, no Monthly View, no error box' ($a2 -eq 'No leaves found on work resources.' -and $sheetNames -notcontains 'Monthly View') "A2='$a2' sheets=$($sheetNames -join ',')"
     Close-AllExcel
-    try { $pj.FileCloseEx(0) } catch { $pj.FileClose(0) }
+    try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }
 
     # ================= Run 3: current month not in the list =================
     $xl = Run-MacroInNewPlan {
@@ -491,7 +491,7 @@ try {
         $lists.Cells.Item(1, 1).Text -ne '' -and $lists.Cells.Item(2, 1).Text -eq ''
     Check 'TC45 Current month not in list: pickers default to first month (Dec-2030)' $ok45 "B1=$($mv.Range('B1').Text) B2=$($mv.Range('B2').Text)"
     Close-AllExcel
-    try { $pj.FileCloseEx(0) } catch { $pj.FileClose(0) }
+    try { [void]$pj.FileCloseEx(0) } catch { [void]$pj.FileClose(0) }
 }
 catch {
     Check 'RUN  Test run finished without a script error' $false $_.Exception.Message

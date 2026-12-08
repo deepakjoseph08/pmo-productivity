@@ -2,7 +2,10 @@
 
 Status: REVIEWED by the judge agent on 08-Dec-2026 (every expected number recomputed
 independently and found correct; script bugs and gaps fixed). Becomes the gold standard
-once Deepak signs off the expected answers below and one full run passes on his PC.
+once Deepak signs off the expected answers below.
+
+Last full run: 08-Dec-2026 on Deepak's PC, MS Project + Excel 365, macro at commit
+a225a1f: **45 of 45 passed**; quick checks 12 of 12.
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
 
