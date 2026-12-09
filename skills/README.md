@@ -6,6 +6,7 @@ Skills are folders of instructions that Claude loads for a particular job. Each 
 skills/
   README.md                    <- this page
   prj-ctrl/                    <- series: running a PMO project
+  visual/                      <- series: explaining things with pictures
     README.md                  <- what the series does, in what order
     prj-ctrl-pmo-<name>/
       SKILL.md                 <- one skill
@@ -14,6 +15,7 @@ skills/
 | Series | Skills | What it is for |
 | :--- | :--- | :--- |
 | [`prj-ctrl`](prj-ctrl/) | 6 | Meeting minutes, register updates, weekly risk review, pending list, risk summary and new-project setup for a delivery project with a partner |
+| [`visual`](visual/) | 1 | `/show-me`: explain the current topic with a drawn diagram, a short code sketch or a one-page HTML view |
 
 ## How skills get here
 
