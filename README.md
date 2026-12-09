@@ -11,6 +11,7 @@ A collection of lightweight, practical VBA macros designed to eliminate repetiti
 | **MS Project** | [`ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/) | Enhanced leave export: working days lost per leave (respects the base calendar's weekends and public holidays) and a live **From / To month** resource-availability view in Excel 365. |
 | **Claude skills** | [`skills/prj-ctrl/`](skills/prj-ctrl/) | The prj-ctrl series: six Claude skills for running a PMO project (meeting minutes, register notes, weekly risk review, pending list, risk summary, new-project setup). Real names swapped out. |
 | **Python** | [`tools/skill-publisher/`](tools/skill-publisher/) | Copies Claude skills into this repo with every sensitive name swapped out, and blocks the write and the commit if anything is left. |
+| **Playbook** | [`playbooks/agent-working-agreement/`](playbooks/agent-working-agreement/) | The 29 rules I give Claude (preferences, approvals, live-file checks, script placement) so agent hours go into work instead of re-explaining. |
 
 ---
 
