@@ -3,6 +3,8 @@ name: show-me
 description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts. Use when the user types /show-me.
 ---
 
+<!-- Adapted from humanlayer/skills (show-me), Copyright (c) 2026 HumanLayer, MIT License. See LICENSE in this folder. -->
+
 Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief. Pick the smallest view that makes the key point clear.
 
 Why the rules below: the PM reads on mobile as well as a laptop. Mermaid shown as code is unreadable there, left-to-right diagrams get cut off, and a Mac `open` command does nothing in a cloud session. So every diagram is drawn as a picture, top to bottom, in plain words, and every page is published as a link. Under each visual, add 2-4 plain sentences walking through it. Plain, simple English; spell out short forms the first time; hyphens, never em dashes.
