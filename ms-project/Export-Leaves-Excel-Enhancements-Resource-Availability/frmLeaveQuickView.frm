@@ -1,7 +1,7 @@
 VERSION 5.00
 Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmLeaveQuickView 
    Caption         =   "Who is on leave"
-   ClientHeight    =   9210.001
+   ClientHeight    =   9690.001
    ClientLeft      =   120
    ClientTop       =   465
    ClientWidth     =   11760
@@ -21,19 +21,37 @@ Option Explicit
 
 Public ExportChosen As Boolean
 
-' Fills the window. tRows / wRows are 0-based 2D arrays (Engineer, Leave, From, To,
-' Back on) or Empty when nobody is listed.
+Private mHdr As Variant, mRows As Variant   ' per-tab heading and rows (1..3)
+
+' Fills the window. tRows and each bRows(k) are 0-based 2D arrays (Engineer, Leave, From,
+' To, Back on) or Empty when nobody is listed. bTab / bHdr / bRows are 1..3, one per tab
+' of the coming-up table (Next 7 days, Week after, Rest of month).
 Public Sub Fill(ByVal title As String, ByVal subTitle As String, ByVal todayHdr As String, _
-        tRows As Variant, ByVal weekHdr As String, wRows As Variant, ByVal nextText As String)
+        tRows As Variant, bTab As Variant, bHdr As Variant, bRows As Variant, ByVal nextText As String)
+    Dim k As Long
     ExportChosen = False
     Me.Caption = "Who is on leave"
     lblTitle.Caption = title
     lblSub.Caption = subTitle
     lblTodayHdr.Caption = "  " & todayHdr
-    lblWeekHdr.Caption = "  " & weekHdr
     lblNext.Caption = nextText
     FillList lstToday, tRows
-    FillList lstWeek, wRows
+    mHdr = bHdr: mRows = bRows
+    For k = 1 To 3
+        tabWhen.Tabs(k - 1).Caption = bTab(k)
+    Next k
+    tabWhen.Value = 0
+    ShowTab 0
+End Sub
+
+' Shows tab i (0-based) of the coming-up table: its heading and its rows.
+Private Sub ShowTab(ByVal i As Long)
+    lblWeekHdr.Caption = "  " & mHdr(i + 1)
+    FillList lstWeek, mRows(i + 1)
+End Sub
+
+Private Sub tabWhen_Change()
+    If Not IsEmpty(mHdr) Then ShowTab tabWhen.Value
 End Sub
 
 Private Sub FillList(lst As Object, rows As Variant)
