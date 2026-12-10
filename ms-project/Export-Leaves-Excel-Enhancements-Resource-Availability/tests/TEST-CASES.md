@@ -5,7 +5,7 @@ on 08-Dec-2026; TC47-TC55 / SC15-SC16 for the quick view signed off by him the s
 worked by hand, recomputed independently by a judge agent, and matched by real MS Project +
 Excel 365 on Deepak's PC (last run 08-Dec-2026 at commit 6155a8e with the built window:
 55 of 55, exit code 0; quick checks 16 of 16). 10-Dec-2026: quick view changed to "today + coming
-up 7 days" at Deepak's request; TC49, TC51-TC53 updated and TC56 added; PC run 10-Dec-2026 at commit a8966cd: 56 of 56, exit code 0. Later 10-Dec-2026: coming-up table split into 3 tabs (Next 7 days, Week after, Rest of month) at Deepak's request; quick-view cases now TC48-TC59, so the full run is 59 checks; PC run 10-Dec-2026 at commit 468b867 with the rebuilt window: 59 of 59, exit code 0. Rerun both scripts after ANY change to the macro; change an expected answer only
+up 7 days" at Deepak's request; TC49, TC51-TC53 updated and TC56 added; PC run 10-Dec-2026 at commit a8966cd: 56 of 56, exit code 0. Later 10-Dec-2026: coming-up table split into 3 tabs (Next 7 days, Week after, Rest of month) at Deepak's request; quick-view cases now TC48-TC59, so the full run is 59 checks; PC run 10-Dec-2026 at commit 468b867 with the rebuilt window: 59 of 59, exit code 0. Later 10-Dec-2026: cleaner look at Deepak's request (button-style tabs, striped rows with grid lines); TC52/TC55/TC56 now read the drawn cells and TC60 checks the look, so the full run is 60 checks - needs a fresh PC run. Rerun both scripts after ANY change to the macro; change an expected answer only
 with Deepak's agreement.
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
@@ -128,6 +128,7 @@ Fay 17-19 Dec, Gus 18 Dec, Hal 24-26 Dec, Ivy 25 Dec, Jon 31 Dec-02 Jan, Kim 01 
 - **TC57 (QV10)** On 10-Dec: Week after = Gus, Hal; Rest of Dec = Ivy, Jon; Kim (01-Jan) not listed.
 - **TC58 (QV11)** On Thursday 11-Dec: Amy (one-day leave on 10-Dec) and Cat not listed anywhere; today = Bob, Zed; Next 7 days starts with Dan.
 - **TC59 (QV12)** Month end: on 16-Dec tab 3 ends 31-Dec; on 17-Dec it runs to 31-Jan; on 20-Dec it is 04-Jan to 31-Jan, named "Rest of Jan".
+- **TC60 (QV13)** Look: coming-up rows alternate white / light grey (242,242,242); chosen tab solid orange (232,137,12), the other two white.
 
 ## Run 2 - plan with no leaves
 - **TC44** (R6) One work resource, no leaves: macro finishes (no error box within the time limit); Leaves A2 = "No leaves found on work resources."; no Monthly View.

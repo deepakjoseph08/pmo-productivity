@@ -106,7 +106,9 @@ Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08
   end of next month. Each leave is listed once, in the tab its start date falls in, sorted
   by start date; the orange heading shows the tab's dates and count. Leaves that have
   already ended are never shown (replaces the Monday-Sunday "ALSO OUT THIS WEEK" table,
-  which listed finished leaves). Columns: Engineer, Leave, From, To, Back on
+  which listed finished leaves). Look (10-Dec-2026): the tabs are 3 button-style labels
+  (chosen = solid orange, white bold text; others white with an orange outline); both
+  tables have a dark header row, rows alternating white / light grey and thin grid lines. Columns: Engineer, Leave, From, To, Back on
   (first base-calendar working day after the leave). Empty table shows "Nobody". A line
   says ended leaves are not shown; a subtitle gives file name, engineers checked, leaves,
   working days lost and read time.

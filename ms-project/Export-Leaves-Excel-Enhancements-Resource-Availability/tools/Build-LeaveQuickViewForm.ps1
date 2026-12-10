@@ -31,6 +31,11 @@ $DARK   = RGBc 64 64 64
 $GREYT  = RGBc 110 110 110
 $BLUE   = RGBc 47 84 150
 $WHITE  = RGBc 255 255 255
+$HEADG  = RGBc 89 89 89      # table header row
+$GRIDB  = RGBc 191 191 191   # table outer lines
+$TABON  = RGBc 232 137 12    # chosen tab and the line under the tabs
+$TABOFF = RGBc 208 138 42    # other tabs' outline
+$TABTX  = RGBc 138 90 18     # other tabs' text
 
 $pj = New-Object -ComObject MSProject.Application
 try {
@@ -47,7 +52,7 @@ try {
     function Add-Ctl($progId, $name, $left, $top, $width, $height) {
         $c = $des.Controls.Add($progId, $name, $true)
         $c.Left = $left; $c.Top = $top; $c.Width = $width; $c.Height = $height
-        $c.FontName = 'Segoe UI'   # FontName/FontSize/FontBold: the .Font object fails via COM
+        try { $c.FontName = 'Segoe UI' } catch { }   # FontName/FontSize/FontBold: the .Font object fails via COM
         return $c
     }
     function Add-Label($name, $caption, $left, $top, $width, $height, $size, $bold, $fore, $back) {
@@ -61,39 +66,45 @@ try {
     $W = 570; $L = 12
     # Column layout shared by the header labels and the two tables
     $colW = @(150, 130, 90, 90, 90)
-    $colWidths = ($colW | ForEach-Object { "$_ pt" }) -join ';'
     $colNames = @('Engineer', 'Leave', 'From', 'To', 'Back on')
 
     [void](Add-Label 'lblTitle' 'Who is on leave' $L 10 $W 24 14 $true $DARK $null)
     [void](Add-Label 'lblSub' '' $L 36 $W 16 8 $false $GREYT $null)
 
     $y = 60
-    foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Lst = 'lstToday'; Back = $RED; H = 110 },
-                       @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Lst = 'lstWeek';  Back = $ORANGE; H = 130; Tabs = $true })) {
+    foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Fra = 'fraToday'; Back = $RED; H = 106 },
+                       @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Fra = 'fraWeek';  Back = $ORANGE; H = 121; Tabs = $true })) {
         if ($sec.Tabs) {
-            # Coming-up tabs: Next 7 days / Week after / Rest of month. Captions (with counts)
-            # are set at run time by Fill; the tab strip only switches what lstWeek shows.
-            $ts = Add-Ctl 'Forms.TabStrip.1' 'tabWhen' $L $y $W 22
-            $ts.FontSize = 9; $ts.FontBold = $true
-            $ts.Tabs.Clear()
-            foreach ($t in @('Next 7 days', 'Week after', 'Rest of month')) { [void]$ts.Tabs.Add() ; $ts.Tabs.Item($ts.Tabs.Count - 1).Caption = $t }
-            $y += 24
+            # Coming-up tabs as 3 labels (a TabStrip cannot be styled). Captions with counts
+            # and the chosen/other colours are set at run time by SelectTab in the form code.
+            $tx = $L
+            foreach ($t in @(@{ N = 'lblTab1'; C = 'Next 7 days' }, @{ N = 'lblTab2'; C = 'Week after' }, @{ N = 'lblTab3'; C = 'Rest of month' })) {
+                $tl = Add-Label $t.N $t.C $tx $y 150 22 10 $false $TABTX $WHITE
+                $tl.BorderStyle = 1; $tl.BorderColor = $TABOFF; $tl.TextAlign = 2   # 2 = centre
+                $tx += 156
+            }
+            $y += 22
+            [void](Add-Label 'lblTabLine' '' $L $y $W 3 2 $false $TABON $TABON)
+            $y += 3
         }
         [void](Add-Label $sec.Hdr '' $L $y $W 20 10 $true $DARK $sec.Back)
-        $y += 24
-        $x = $L + 4
+        $y += 22
+        # Dark header row: cells overlap by 1 pt so the lines are single
+        $x = $L
         for ($i = 0; $i -lt 5; $i++) {
-            [void](Add-Label ("{0}{1}" -f $sec.Col, ($i + 1)) $colNames[$i] $x $y $colW[$i] 14 8 $true $GREYT $null)
+            $h = Add-Label ("{0}{1}" -f $sec.Col, ($i + 1)) (' ' + $colNames[$i]) $x $y ($colW[$i] + 1) 17 9 $true $WHITE $HEADG
+            $h.BorderStyle = 1; $h.BorderColor = $GRIDB
             $x += $colW[$i]
         }
-        $y += 15
-        $lst = Add-Ctl 'Forms.ListBox.1' $sec.Lst $L $y $W $sec.H
-        $lst.ColumnCount = 5
-        $lst.ColumnWidths = $colWidths
-        $lst.FontSize = 9
-        $lst.SpecialEffect = 0   # flat
-        $lst.BorderStyle = 1
-        $y += $sec.H + 8
+        $y += 16
+        # Rows are drawn at run time as striped label cells inside this scrolling frame
+        $fra = Add-Ctl 'Forms.Frame.1' $sec.Fra $L $y $W $sec.H
+        $fra.Caption = ''
+        $fra.SpecialEffect = 0   # flat
+        $fra.BorderStyle = 1
+        $fra.BorderColor = $GRIDB
+        $fra.BackColor = $WHITE
+        $y += $sec.H + 10
     }
     [void](Add-Label 'lblNext' '' $L $y $W 16 9 $false $DARK $null)
     $y += 26

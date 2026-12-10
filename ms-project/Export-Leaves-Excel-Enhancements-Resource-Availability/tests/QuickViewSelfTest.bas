@@ -17,6 +17,7 @@ Public Sub TEST_QuickViewSelfTest()
     Dim tRows As Variant, bRows As Variant, nT As Long, bN As Variant
     Dim today As Date, qv As Object, f As Integer, k As Long
     Dim bTab(1 To 3) As String, bHdr(1 To 3) As String, noRows(1 To 3) As Variant
+    Dim lookOk As Boolean, lookDetail As String
 
     On Error GoTo Crash
     results = ""
@@ -63,24 +64,29 @@ Public Sub TEST_QuickViewSelfTest()
     Set qv = VBA.UserForms.Add("frmLeaveQuickView")
     qv.Fill "T", "S", "ON LEAVE TODAY  (2)", tRows, bTab, bHdr, bRows, "N"
     Check "QV05 Window lists 2 today and 3 on the first tab, 5 columns", _
-        qv.Controls("lstToday").ListCount = 2 And qv.Controls("lstWeek").ListCount = 3 And _
-        qv.Controls("lstToday").ColumnCount = 5 And qv.Controls("lstToday").List(0, 0) = "Amy", _
-        qv.Controls("lstToday").ListCount & "/" & qv.Controls("lstWeek").ListCount
+        qv.RowCount(1) = 2 And qv.RowCount(2) = 3 And qv.CellText(1, 0, 0) = "Amy" And _
+        qv.CellText(1, 0, 4) = Format(DateSerial(2025, 12, 11), "ddd dd-mmm"), _
+        qv.RowCount(1) & "/" & qv.RowCount(2)
     Check "QV06 Headings, text and tab captions filled", _
         InStr(qv.Controls("lblTodayHdr").Caption, "ON LEAVE TODAY") > 0 And qv.Controls("lblTitle").Caption = "T" And _
-        qv.Controls("lblNext").Caption = "N" And qv.Controls("tabWhen").Tabs(0).Caption = "Next 7 days  (3)" And _
-        qv.Controls("tabWhen").Tabs(1).Caption = "Week after  (2)" And qv.Controls("tabWhen").Tabs(2).Caption = "Rest of " & Format(DateSerial(2025, 12, 1), "mmm") & "  (2)", _
-        qv.Controls("tabWhen").Tabs(0).Caption & " | " & qv.Controls("tabWhen").Tabs(2).Caption
+        qv.Controls("lblNext").Caption = "N" And qv.TabCaption(1) = "Next 7 days  (3)" And _
+        qv.TabCaption(2) = "Week after  (2)" And qv.TabCaption(3) = "Rest of " & Format(DateSerial(2025, 12, 1), "mmm") & "  (2)", _
+        qv.TabCaption(1) & " | " & qv.TabCaption(3)
     Check "QV07 Export not chosen until the button is pressed; Export is Enter, Close is Esc", _
         qv.ExportChosen = False And qv.Controls("btnExport").Default And qv.Controls("btnClose").Cancel, ""
-    qv.Controls("tabWhen").Value = 1
+    ' QV13 is measured here (first tab chosen) but reported last, so TC48-TC59 keep their numbers
+    lookOk = qv.CellBack(2, 0, 0) = RGB(255, 255, 255) And qv.CellBack(2, 1, 0) = RGB(242, 242, 242) And _
+        qv.CellBack(2, 2, 3) = RGB(255, 255, 255) And qv.Controls("lblTab1").BackColor = RGB(232, 137, 12) And _
+        qv.Controls("lblTab2").BackColor = RGB(255, 255, 255) And qv.Controls("lblTab3").BackColor = RGB(255, 255, 255)
+    lookDetail = qv.CellBack(2, 1, 0) & " / " & qv.Controls("lblTab1").BackColor
+    qv.SelectTab 2
     Check "QV08 Clicking the Week after tab shows Gus, Hal and its heading", _
-        qv.Controls("lstWeek").ListCount = 2 And qv.Controls("lstWeek").List(0, 0) = "Gus" And _
+        qv.RowCount(2) = 2 And qv.CellText(2, 0, 0) = "Gus" And qv.CellText(2, 1, 0) = "Hal" And qv.ChosenTab = 2 And _
+        qv.Controls("lblTab2").BackColor = RGB(232, 137, 12) And qv.Controls("lblTab1").BackColor = RGB(255, 255, 255) And _
         InStr(qv.Controls("lblWeekHdr").Caption, "WEEK AFTER") > 0, qv.Controls("lblWeekHdr").Caption
     qv.Fill "T", "S", "H", Empty, bTab, bHdr, noRows, "N"
     Check "QV09 Empty lists show 'Nobody'", _
-        qv.Controls("lstToday").ListCount = 1 And qv.Controls("lstToday").List(0, 0) = "Nobody" And _
-        qv.Controls("lstWeek").List(0, 0) = "Nobody", ""
+        qv.RowCount(1) = 1 And qv.CellText(1, 0, 0) = "Nobody" And qv.CellText(2, 0, 0) = "Nobody" And qv.ChosenTab = 1, ""
     Unload qv
 
     ' ---- QV10-QV12: tab edges, ended leaves, month-end rollover ----
@@ -98,6 +104,7 @@ Public Sub TEST_QuickViewSelfTest()
         QuickTabStart(DateSerial(2025, 12, 20), 3) = DateSerial(2026, 1, 4) And _
         QuickTabName(DateSerial(2025, 12, 20), 3) = "Rest of " & Format(DateSerial(2026, 1, 1), "mmm"), _
         Format(QuickTabEnd(DateSerial(2025, 12, 17), 3), "dd-mmm-yyyy")
+    Check "QV13 Look: rows striped white / light grey, chosen tab solid orange, others white", lookOk, lookDetail
 
 Finish:
     f = FreeFile
