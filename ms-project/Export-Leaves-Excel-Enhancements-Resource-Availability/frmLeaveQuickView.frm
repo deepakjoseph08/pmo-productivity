@@ -1,7 +1,7 @@
 VERSION 5.00
 Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmLeaveQuickView 
    Caption         =   "Who is on leave"
-   ClientHeight    =   9690.001
+   ClientHeight    =   9570.001
    ClientLeft      =   120
    ClientTop       =   465
    ClientWidth     =   11760
@@ -18,49 +18,131 @@ Option Explicit
 ' "Who is on leave" window for ExportResourceLeavesToExcel (see that module's notes).
 ' Built by tools/Build-LeaveQuickViewForm.ps1 - change this file and rebuild, do not edit
 ' the form by hand, so the repo copy stays the source of truth.
+'
+' Look (user's choices, 10-Dec-2026): navy palette, see the build script. The two tables are grids of Label cells drawn at run
+' time inside the scrolling frames fraToday / fraWeek, because a ListBox cannot do shaded
+' rows or grid lines. Rows alternate white / Cloud Dancer off-white with thin blue-grey
+' lines, and blank striped rows fill the rest of the frame. The 3 coming-up tabs are the
+' labels lblTab1..lblTab3: the chosen one is solid navy with white bold text, the others
+' white with a light blue outline and slate text. Column widths below must match $colW in the build script.
 
 Public ExportChosen As Boolean
 
-Private mHdr As Variant, mRows As Variant   ' per-tab heading and rows (1..3)
+Private Const ROW_H As Single = 15
+Private Const FILL_ON As Long = &H5F3A1F       ' RGB(31,58,95)    navy: chosen tab
+Private Const TEXT_OFF As Long = &H8A6A4A      ' RGB(74,106,138)  slate: other tabs' text
+Private Const LINE_OFF As Long = &HD6C7B8      ' RGB(184,199,214) other tabs' outline
+Private Const STRIPE As Long = &HE9EEF0        ' RGB(240,238,233) Cloud Dancer: every other row
+Private Const GRID As Long = &HE9E2DC          ' RGB(220,226,233) cell lines
+
+Private mHdr As Variant, mRows As Variant, mCap As Variant   ' per-tab heading, rows, caption (1..3)
+Private mTab As Long
+Private mCount(1 To 2) As Long                  ' data rows shown: 1 = today, 2 = coming-up tab
+Private mText(1 To 2) As Variant                ' what each table shows (for the self-test)
 
 ' Fills the window. tRows and each bRows(k) are 0-based 2D arrays (Engineer, Leave, From,
 ' To, Back on) or Empty when nobody is listed. bTab / bHdr / bRows are 1..3, one per tab
 ' of the coming-up table (Next 7 days, Week after, Rest of month).
 Public Sub Fill(ByVal title As String, ByVal subTitle As String, ByVal todayHdr As String, _
         tRows As Variant, bTab As Variant, bHdr As Variant, bRows As Variant, ByVal nextText As String)
-    Dim k As Long
     ExportChosen = False
     Me.Caption = "Who is on leave"
     lblTitle.Caption = title
     lblSub.Caption = subTitle
     lblTodayHdr.Caption = "  " & todayHdr
     lblNext.Caption = nextText
-    FillList lstToday, tRows
-    mHdr = bHdr: mRows = bRows
-    For k = 1 To 3
-        tabWhen.Tabs(k - 1).Caption = bTab(k)
-    Next k
-    tabWhen.Value = 0
-    ShowTab 0
+    DrawRows 1, fraToday, tRows
+    mHdr = bHdr: mRows = bRows: mCap = bTab
+    SelectTab 1
 End Sub
 
-' Shows tab i (0-based) of the coming-up table: its heading and its rows.
-Private Sub ShowTab(ByVal i As Long)
-    lblWeekHdr.Caption = "  " & mHdr(i + 1)
-    FillList lstWeek, mRows(i + 1)
+' Shows coming-up tab k (1..3): styles the three tab labels, sets the heading, draws rows.
+Public Sub SelectTab(ByVal k As Long)
+    Dim i As Long, t As Object
+    mTab = k
+    For i = 1 To 3
+        Set t = Me.Controls("lblTab" & i)
+        t.Caption = mCap(i)
+        If i = k Then
+            t.BackColor = FILL_ON: t.ForeColor = vbWhite: t.BorderColor = FILL_ON: t.Font.Bold = True
+        Else
+            t.BackColor = vbWhite: t.ForeColor = TEXT_OFF: t.BorderColor = LINE_OFF: t.Font.Bold = False
+        End If
+    Next i
+    lblWeekHdr.Caption = "  " & mHdr(k)
+    DrawRows 2, fraWeek, mRows(k)
 End Sub
 
-Private Sub tabWhen_Change()
-    If Not IsEmpty(mHdr) Then ShowTab tabWhen.Value
-End Sub
+Private Sub lblTab1_Click(): SelectTab 1: End Sub
+Private Sub lblTab2_Click(): SelectTab 2: End Sub
+Private Sub lblTab3_Click(): SelectTab 3: End Sub
 
-Private Sub FillList(lst As Object, rows As Variant)
-    lst.Clear
+' --- read-only helpers for tests/QuickViewSelfTest.bas (which = 1 today, 2 coming up) ---
+Public Function RowCount(ByVal which As Long) As Long
+    RowCount = mCount(which)
+End Function
+
+Public Function CellText(ByVal which As Long, ByVal r As Long, ByVal c As Long) As String
+    CellText = mText(which)(r, c)
+End Function
+
+Public Function CellBack(ByVal which As Long, ByVal r As Long, ByVal c As Long) As Long
+    Dim fra As Object
+    If which = 1 Then Set fra = fraToday Else Set fra = fraWeek
+    CellBack = fra.Controls("c" & r & "_" & c).BackColor
+End Function
+
+Public Function TabCaption(ByVal k As Long) As String
+    TabCaption = Me.Controls("lblTab" & k).Caption
+End Function
+
+Public Function ChosenTab() As Long
+    ChosenTab = mTab
+End Function
+
+' Draws one table as a grid of label cells: data rows (or "Nobody"), then blank striped
+' rows down to the bottom of the frame. Cells overlap by 1 pt so lines are single.
+Private Sub DrawRows(ByVal which As Long, fra As Object, rows As Variant)
+    Dim colW As Variant, n As Long, nShow As Long, r As Long, c As Long
+    Dim x As Single, cell As Object, txt() As String
+
+    colW = Array(150, 130, 90, 90, 90)
+    Do While fra.Controls.Count > 0
+        fra.Controls.Remove fra.Controls(0).Name
+    Loop
+    If IsArray(rows) Then n = UBound(rows, 1) + 1 Else n = 1
+    nShow = Int((fra.InsideHeight - 1) / ROW_H)
+    If nShow < n Then nShow = n
+    ReDim txt(0 To nShow - 1, 0 To 4)
     If IsArray(rows) Then
-        lst.List = rows
+        For r = 0 To n - 1
+            For c = 0 To 4: txt(r, c) = CStr(rows(r, c)): Next c
+        Next r
     Else
-        lst.AddItem "Nobody"
+        txt(0, 0) = "Nobody"
     End If
+    mCount(which) = n
+    mText(which) = txt
+
+    For r = 0 To nShow - 1
+        x = 0
+        For c = 0 To 4
+            Set cell = fra.Controls.Add("Forms.Label.1", "c" & r & "_" & c, True)
+            cell.Left = x: cell.Top = r * ROW_H
+            cell.Width = colW(c) + 1: cell.Height = ROW_H + 1
+            cell.Caption = " " & txt(r, c)
+            cell.BackStyle = 1
+            If r Mod 2 = 1 Then cell.BackColor = STRIPE Else cell.BackColor = vbWhite
+            cell.BorderStyle = 1: cell.BorderColor = GRID
+            cell.Font.Name = "Segoe UI": cell.Font.Size = 9
+            cell.ForeColor = &H3F3226   ' RGB(38,50,63)
+            cell.WordWrap = False
+            x = x + colW(c)
+        Next c
+    Next r
+    fra.ScrollTop = 0
+    fra.ScrollHeight = nShow * ROW_H + 1
+    If nShow * ROW_H + 1 > fra.InsideHeight Then fra.ScrollBars = 2 Else fra.ScrollBars = 0   ' 2 = vertical
 End Sub
 
 Private Sub btnExport_Click()

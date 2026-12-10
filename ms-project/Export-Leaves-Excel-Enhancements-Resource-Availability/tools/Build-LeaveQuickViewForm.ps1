@@ -98,7 +98,7 @@ try {
             $x += $colW[$i]
         }
         $y += 16
-        [void](Add-Label ($sec.Col + 'Line') '' $L $y ($colW | Measure-Object -Sum).Sum 2 2 $false $NAVY $NAVY)
+        [void](Add-Label ($sec.Col + 'Line') '' $L $y ([int]($colW | Measure-Object -Sum).Sum) 2 2 $false $NAVY $NAVY)
         $y += 2
         # Rows are drawn at run time as striped label cells inside this scrolling frame
         $fra = Add-Ctl 'Forms.Frame.1' $sec.Fra $L $y $W $sec.H
