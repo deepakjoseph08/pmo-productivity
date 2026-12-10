@@ -26,6 +26,17 @@ Public ColToday As Long       ' small marker left of "On leave today"
 Public ColCellText As Long    ' text in the table rows
 Public ColQuiet As Long       ' subtitle and the line at the bottom
 
+'==========================================================================================
+
+Private Const ROW_H As Single = 15
+
+Private mHdr As Variant, mRows As Variant, mCap As Variant   ' per-tab heading, rows, caption (1..3)
+Private mTab As Long
+Private mCount(1 To 2) As Long                  ' data rows shown: 1 = today, 2 = coming-up tab
+Private mText(1 To 2) As Variant                ' what each table shows (for the self-test)
+
+' Sets the COLOURS list above. All module-level declarations must stay above this, the
+' first procedure, or VBA will not compile the form.
 Private Sub LoadColours()
     ColMain = RGB(31, 58, 95)          ' navy
     ColNeighbour = RGB(74, 106, 138)   ' slate
@@ -36,14 +47,6 @@ Private Sub LoadColours()
     ColCellText = RGB(38, 50, 63)      ' near-black blue
     ColQuiet = RGB(107, 119, 133)      ' grey
 End Sub
-'==========================================================================================
-
-Private Const ROW_H As Single = 15
-
-Private mHdr As Variant, mRows As Variant, mCap As Variant   ' per-tab heading, rows, caption (1..3)
-Private mTab As Long
-Private mCount(1 To 2) As Long                  ' data rows shown: 1 = today, 2 = coming-up tab
-Private mText(1 To 2) As Variant                ' what each table shows (for the self-test)
 
 ' Fills the window. tRows and each bRows(k) are 0-based 2D arrays (Engineer, Leave, From,
 ' To, Back on) or Empty when nobody is listed. bTab / bHdr / bRows are 1..3, one per tab

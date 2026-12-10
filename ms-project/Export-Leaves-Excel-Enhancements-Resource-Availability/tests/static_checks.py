@@ -220,6 +220,26 @@ check("SC16 Quick-view form is late-bound with a Yes/No fallback",
       and not re.search(r"\bfrmLeaveQuickView\.", code) and "New frmLeaveQuickView" not in code
       and re.search(r"NoForm:.*vbYesNo", code, re.S) is not None)
 
+# SC17 VBA compiles only if every module-level declaration comes before the first procedure.
+# Checked on the macro and on the window code (a Private/Public variable after a Sub broke the
+# window on 10-Dec-2026 with "Variable not defined").
+def decl_after_proc(text):
+    seen_proc = inside = False
+    for raw in text.replace("\r\n", "\n").split("\n"):
+        ln = strip_comment(raw).strip()
+        if re.match(r"(Public |Private )?(Sub|Function|Property) ", ln):
+            seen_proc = True
+            inside = not re.search(r":\s*End (Sub|Function|Property)$", ln)   # one-line Sub
+        elif re.match(r"End (Sub|Function|Property)\b", ln):
+            inside = False
+        elif seen_proc and not inside and re.match(r"(Public|Private|Dim|Const)\s+(Const\s+)?\w+(\(.*\))?\s+As\b", ln):
+            return ln
+    return None
+form_code = (HERE.parent / "tools" / "frmLeaveQuickView.code.vba").read_text(encoding="utf-8-sig")
+bad = decl_after_proc(src) or decl_after_proc(form_code)
+check("SC17 Module-level declarations come before the first procedure (macro and window code)",
+      bad is None, f"found after a procedure: {bad}")
+
 width = max(len(c) for c, _, _ in results)
 fails = 0
 for case, ok, detail in results:
