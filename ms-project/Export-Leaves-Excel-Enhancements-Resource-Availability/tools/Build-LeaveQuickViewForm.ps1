@@ -69,7 +69,16 @@ try {
 
     $y = 60
     foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Lst = 'lstToday'; Back = $RED; H = 110 },
-                       @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Lst = 'lstWeek';  Back = $ORANGE; H = 130 })) {
+                       @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Lst = 'lstWeek';  Back = $ORANGE; H = 130; Tabs = $true })) {
+        if ($sec.Tabs) {
+            # Coming-up tabs: Next 7 days / Week after / Rest of month. Captions (with counts)
+            # are set at run time by Fill; the tab strip only switches what lstWeek shows.
+            $ts = Add-Ctl 'Forms.TabStrip.1' 'tabWhen' $L $y $W 22
+            $ts.FontSize = 9; $ts.FontBold = $true
+            $ts.Tabs.Clear()
+            foreach ($t in @('Next 7 days', 'Week after', 'Rest of month')) { [void]$ts.Tabs.Add() ; $ts.Tabs.Item($ts.Tabs.Count - 1).Caption = $t }
+            $y += 24
+        }
         [void](Add-Label $sec.Hdr '' $L $y $W 20 10 $true $DARK $sec.Back)
         $y += 24
         $x = $L + 4

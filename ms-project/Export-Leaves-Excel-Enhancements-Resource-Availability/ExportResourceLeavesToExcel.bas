@@ -74,8 +74,9 @@ Option Explicit
 '   * Quick view (user's choice, 08-Dec-2026): on a busy day the user mainly wants "who
 '     is on leave today / this week". ExportResourceLeavesToExcel reads every leave into
 '     memory first (phase 1, progress on Project's status bar), then shows the
-'     frmLeaveQuickView window: ON LEAVE TODAY (red) and COMING UP (orange)
-'     tables - Engineer | Leave | From | To | Back on - with
+'     frmLeaveQuickView window: ON LEAVE TODAY (red) table and, below it, one orange
+'     table with 3 tabs (see the 10-Dec-2026 notes) - Engineer | Leave | From | To |
+'     Back on - with
 '     "Export to Excel" and "Close". Excel is only started (phase 2) on Export; Close
 '     ends with no Excel. If the form file is not imported, a Yes/No text box is shown
 '     instead. The form is reached late-bound (UserForms.Add) so this module compiles
@@ -83,9 +84,15 @@ Option Explicit
 '     Excel - the automated tests use it. Status bar is reset on every exit, incl. Fail.
 '   * Quick view looks ahead from TODAY, not Mon-Sun (user's choice, 10-Dec-2026). On a
 '     Thursday the old ALSO OUT THIS WEEK table listed leaves that had ended Mon-Wed, which
-'     confused the user. COMING UP = leaves starting tomorrow to today + AHEAD_DAYS (7),
-'     whatever the weekday. Finished leaves are never shown; the next-week count line was
+'     confused the user. Finished leaves are never shown; the next-week count line was
 '     removed. The Excel week highlights (Mon-Sun, this/next week) are NOT changed.
+'   * Coming-up tabs (user's choice, 10-Dec-2026, same day): Today stays on top; below
+'     it ONE table with 3 tabs whose captions carry counts: "Next 7 days (n)" = today+1
+'     to +7, "Week after (n)" = +8 to +14, "Rest of Dec (n)" = +15 to month end. Rejected:
+'     four stacked tables (too tall for a laptop) and one list with a When column. A leave
+'     is listed once, in the tab its START date falls in. When fewer than 15 days are left
+'     in the month, tab 3 runs to the end of NEXT month ("Rest of Jan") so it is never
+'     empty by design. Rules live in QuickTabStart / QuickTabEnd / QuickTabName.
 '     Phase 2 writes Leaves and LeaveDays as one block each (Range.Value = array); the
 '     row-number join (LeaveDays col A = Leaves row) is unchanged.
 '   * Before adding ANY conditional format, Monthly View A5 is selected: Excel resolves
@@ -159,7 +166,6 @@ Option Explicit
 
 Private Const DATE_FMT As String = "dd-mmm-yyyy ddd"
 Private Const MONTH_FMT As String = "mmm-yyyy"
-Private Const AHEAD_DAYS As Long = 7   ' quick view COMING UP: tomorrow to today + 7 days
 
 ' Run this one (Alt+F8): reads every leave with live progress on Project's status bar,
 ' shows "Who is on leave" (today + this week) and builds the Excel report only if you
@@ -242,8 +248,8 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
                     Next d
                     lvDays(nLv) = leaveDays
                     ' "Back on" = first base-calendar working day after the leave; only
-                    ' needed for leaves the quick view can show (today to today + AHEAD_DAYS)
-                    If showSummary And Int(ex.Start) <= Date + AHEAD_DAYS And Int(ex.Finish) >= Date Then
+                    ' needed for leaves the quick view can show (today to the end of its last tab)
+                    If showSummary And Int(ex.Start) <= QuickTabEnd(Date, 3) And Int(ex.Finish) >= Date Then
                         lvBack(nLv) = NextWorkingDay(baseCal, CDate(Int(ex.Finish)))
                     End If
 
@@ -500,7 +506,7 @@ Private Function NextWorkingDay(cal As Calendar, ByVal afterDate As Date) As Var
     NextWorkingDay = Empty
 End Function
 
-' Shows "Who is on leave" (today + coming up in the next AHEAD_DAYS days) and returns True if the user wants
+' Shows "Who is on leave" (today + 3 coming-up tabs, see QuickTabStart) and returns True if the user wants
 ' the Excel report. Uses the frmLeaveQuickView window when it has been imported into this
 ' file; if it has not, falls back to a plain Yes/No message box so the macro still works.
 ' The form is reached late-bound (UserForms.Add) so this module compiles without it.
@@ -508,25 +514,29 @@ Private Function AskQuickView(ByVal nLv As Long, lvRes() As String, lvName() As 
         lvStart() As Variant, lvFinish() As Variant, lvBack() As Variant, _
         ByVal nWork As Long, ByVal nEng As Long, ByVal nDy As Long, _
         ByVal secs As Single) As Boolean
-    Dim nT As Long, nW As Long
-    Dim tRows As Variant, wRows As Variant, qv As Object
-    Dim title As String, subTitle As String, tHdr As String, wHdr As String, nextTxt As String
+    Dim nT As Long, bN As Variant, k As Long
+    Dim tRows As Variant, bRows As Variant, qv As Object
+    Dim title As String, subTitle As String, tHdr As String, nextTxt As String
+    Dim bHdr(1 To 3) As String, bTab(1 To 3) As String
     Dim txt As String
 
-    QuickViewLists nLv, lvRes, lvName, lvStart, lvFinish, lvBack, Date, tRows, wRows, nT, nW
+    QuickViewLists nLv, lvRes, lvName, lvStart, lvFinish, lvBack, Date, tRows, bRows, nT, bN
 
     title = "Who is on leave  -  " & Format(Date, "dddd dd-mmm-yyyy")
     subTitle = ThisProject.Name & "  |  " & nWork & " engineers checked  |  " & nLv & " leaves  |  " & _
                nDy & " working days lost  |  read in " & Format(secs, "0.0") & " s"
     tHdr = "ON LEAVE TODAY  (" & nT & ")"
-    wHdr = "COMING UP,  " & Format(Date + 1, "ddd dd-mmm") & " to " & Format(Date + AHEAD_DAYS, "ddd dd-mmm") & _
-           "  (" & nW & ")"
-    nextTxt = "Leaves that have already ended are not shown.  Export to Excel for the full picture."
+    For k = 1 To 3
+        bTab(k) = QuickTabName(Date, k) & "  (" & bN(k) & ")"
+        bHdr(k) = "STARTING " & UCase$(QuickTabName(Date, k)) & ",  " & Format(QuickTabStart(Date, k), "ddd dd-mmm") & _
+                  " to " & Format(QuickTabEnd(Date, k), "ddd dd-mmm") & "  (" & bN(k) & ")"
+    Next k
+    nextTxt = "Each leave is listed once, by its start date. Leaves that have ended are not shown."
 
     On Error GoTo NoForm
     Set qv = VBA.UserForms.Add("frmLeaveQuickView")
     On Error GoTo 0
-    qv.Fill title, subTitle, tHdr, tRows, wHdr, wRows, nextTxt
+    qv.Fill title, subTitle, tHdr, tRows, bTab, bHdr, bRows, nextTxt
     qv.Show                        ' modal: waits for Export to Excel or Close
     AskQuickView = qv.ExportChosen
     Unload qv
@@ -534,34 +544,72 @@ Private Function AskQuickView(ByVal nLv As Long, lvRes() As String, lvName() As 
 
 NoForm:
     ' frmLeaveQuickView not imported: same content as text, Yes = export
-    txt = title & vbCrLf & vbCrLf & tHdr & vbCrLf & QuickText(tRows) & vbCrLf & _
-          wHdr & vbCrLf & QuickText(wRows) & vbCrLf & nextTxt & vbCrLf & vbCrLf & _
-          "Open the detailed Excel report?"
+    txt = title & vbCrLf & vbCrLf & tHdr & vbCrLf & QuickText(tRows) & vbCrLf
+    For k = 1 To 3
+        txt = txt & bHdr(k) & vbCrLf & QuickText(bRows(k)) & vbCrLf
+    Next k
+    txt = txt & nextTxt & vbCrLf & vbCrLf & "Open the detailed Excel report?"
     AskQuickView = (MsgBox(txt, vbYesNo + vbQuestion, "Who is on leave") = vbYes)
 End Function
 
-' Splits leaves into "covers todayDate" (sorted by engineer) and "coming up": starts after
-' todayDate but within AHEAD_DAYS of it (sorted by start date), as table rows for the quick
-' view. Leaves that ended before todayDate are in neither list. Public only so
-' tests/QuickViewSelfTest.bas can call it with a pinned date; it has arguments, so it does
-' not appear in the Alt+F8 list.
+' The three coming-up tabs, counted from todayDate (user's choice, 10-Dec-2026):
+'   1 = next 7 days (today+1 .. today+7), 2 = week after (today+8 .. today+14),
+'   3 = rest of the month (today+15 .. month end). If fewer than 15 days are left in the
+'   month, tab 3 covers to the end of NEXT month, so it is never empty by design.
+Public Function QuickTabStart(ByVal todayDate As Date, ByVal k As Long) As Date
+    QuickTabStart = todayDate + 1 + 7 * (k - 1)
+End Function
+
+Public Function QuickTabEnd(ByVal todayDate As Date, ByVal k As Long) As Date
+    Dim monthEnd As Date
+    If k < 3 Then QuickTabEnd = todayDate + 7 * k: Exit Function
+    monthEnd = DateSerial(Year(todayDate), Month(todayDate) + 1, 0)
+    If monthEnd < todayDate + 15 Then monthEnd = DateSerial(Year(todayDate), Month(todayDate) + 2, 0)
+    QuickTabEnd = monthEnd
+End Function
+
+Public Function QuickTabName(ByVal todayDate As Date, ByVal k As Long) As String
+    Select Case k
+        Case 1: QuickTabName = "Next 7 days"
+        Case 2: QuickTabName = "Week after"
+        Case Else: QuickTabName = "Rest of " & Format(QuickTabEnd(todayDate, 3), "mmm")
+    End Select
+End Function
+
+' Splits leaves into "covers todayDate" (tRows, sorted by engineer) and the three
+' coming-up tabs (bRows(1..3), sorted by start date): a leave goes in the tab its START
+' date falls in. Leaves that ended before todayDate, or start after the last tab, are in
+' no list. bN(1..3) = rows per tab. Public only so tests/QuickViewSelfTest.bas can call it
+' with a pinned date; it has arguments, so it does not appear in the Alt+F8 list.
 Public Sub QuickViewLists(ByVal nLv As Long, lvRes() As String, lvName() As String, _
         lvStart() As Variant, lvFinish() As Variant, lvBack() As Variant, _
-        ByVal todayDate As Date, tRows As Variant, wRows As Variant, nT As Long, nW As Long)
-    Dim tIdx() As Long, wIdx() As Long, i As Long
-    nT = 0: nW = 0
-    ReDim tIdx(1 To nLv): ReDim wIdx(1 To nLv)
+        ByVal todayDate As Date, tRows As Variant, bRows As Variant, nT As Long, bN As Variant)
+    Dim tIdx() As Long, bIdx() As Long, cnt(1 To 3) As Long, i As Long, k As Long, j As Long
+    Dim one() As Long, outRows(1 To 3) As Variant, outN(1 To 3) As Variant
+    nT = 0
+    ReDim tIdx(1 To nLv): ReDim bIdx(1 To 3, 1 To nLv)
     For i = 1 To nLv
         If Int(lvStart(i)) <= todayDate And Int(lvFinish(i)) >= todayDate Then
             nT = nT + 1: tIdx(nT) = i                           ' covers today
-        ElseIf Int(lvStart(i)) > todayDate And Int(lvStart(i)) <= todayDate + AHEAD_DAYS Then
-            nW = nW + 1: wIdx(nW) = i                           ' coming up (next AHEAD_DAYS days)
+        Else
+            For k = 1 To 3
+                If Int(lvStart(i)) >= QuickTabStart(todayDate, k) And Int(lvStart(i)) <= QuickTabEnd(todayDate, k) Then
+                    cnt(k) = cnt(k) + 1: bIdx(k, cnt(k)) = i: Exit For
+                End If
+            Next k
         End If
     Next i
     SortIdx tIdx, nT, lvRes, lvStart, True     ' today: by engineer name
-    SortIdx wIdx, nW, lvRes, lvStart, False    ' coming up: by start date
     tRows = QuickRows(tIdx, nT, lvRes, lvName, lvStart, lvFinish, lvBack)
-    wRows = QuickRows(wIdx, nW, lvRes, lvName, lvStart, lvFinish, lvBack)
+    ReDim one(1 To nLv)
+    For k = 1 To 3
+        For j = 1 To cnt(k): one(j) = bIdx(k, j): Next j
+        SortIdx one, cnt(k), lvRes, lvStart, False   ' each tab: by start date
+        outRows(k) = QuickRows(one, cnt(k), lvRes, lvName, lvStart, lvFinish, lvBack)
+        outN(k) = cnt(k)
+    Next k
+    bRows = outRows
+    bN = outN
 End Sub
 
 ' Rows for one quick-view table: Engineer | Leave | From | To | Back on (0-based 2D array),

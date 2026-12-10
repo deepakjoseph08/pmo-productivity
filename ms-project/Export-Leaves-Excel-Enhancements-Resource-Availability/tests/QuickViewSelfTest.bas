@@ -11,14 +11,16 @@ Option Explicit
 Private results As String
 
 Public Sub TEST_QuickViewSelfTest()
-    Dim lvRes(1 To 8) As String, lvName(1 To 8) As String
-    Dim lvStart(1 To 8) As Variant, lvFinish(1 To 8) As Variant, lvBack(1 To 8) As Variant
-    Dim tRows As Variant, wRows As Variant, nT As Long, nW As Long
-    Dim today As Date, qv As Object, f As Integer
+    Const N As Long = 12
+    Dim lvRes(1 To N) As String, lvName(1 To N) As String
+    Dim lvStart(1 To N) As Variant, lvFinish(1 To N) As Variant, lvBack(1 To N) As Variant
+    Dim tRows As Variant, bRows As Variant, nT As Long, bN As Variant
+    Dim today As Date, qv As Object, f As Integer, k As Long
+    Dim bTab(1 To 3) As String, bHdr(1 To 3) As String, noRows(1 To 3) As Variant
 
     On Error GoTo Crash
     results = ""
-    today = DateSerial(2025, 12, 10)  ' Wed 10-Dec-2025
+    today = DateSerial(2025, 12, 10)  ' Wed 10-Dec-2025. Tabs: 11-17 Dec, 18-24 Dec, 25-31 Dec
 
     Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 1, "Zed", "Annual", DateSerial(2025, 12, 8), DateSerial(2025, 12, 12), DateSerial(2025, 12, 15)
     Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 2, "Amy", "Sick", DateSerial(2025, 12, 10), DateSerial(2025, 12, 10), DateSerial(2025, 12, 11)
@@ -26,49 +28,76 @@ Public Sub TEST_QuickViewSelfTest()
     Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 4, "Cat", "Trip", DateSerial(2025, 12, 5), DateSerial(2025, 12, 9), DateSerial(2025, 12, 10)
     Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 5, "Dan", "Later", DateSerial(2025, 12, 15), DateSerial(2025, 12, 16), Empty
     Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 6, "Eve", "Past", DateSerial(2025, 12, 1), DateSerial(2025, 12, 5), Empty
-    ' Coming-up edges for today Wed 10-Dec: Fay starts today + 7 (in), Gus today + 8 (out)
-    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 7, "Fay", "Edge in", DateSerial(2025, 12, 17), DateSerial(2025, 12, 19), Empty
-    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 8, "Gus", "Edge out", DateSerial(2025, 12, 18), DateSerial(2025, 12, 18), Empty
+    ' Tab edges for today Wed 10-Dec
+    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 7, "Fay", "Tab1 last day", DateSerial(2025, 12, 17), DateSerial(2025, 12, 19), Empty
+    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 8, "Gus", "Tab2 first day", DateSerial(2025, 12, 18), DateSerial(2025, 12, 18), Empty
+    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 9, "Hal", "Tab2 last day", DateSerial(2025, 12, 24), DateSerial(2025, 12, 26), Empty
+    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 10, "Ivy", "Tab3 first day", DateSerial(2025, 12, 25), DateSerial(2025, 12, 25), Empty
+    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 11, "Jon", "Tab3 last day", DateSerial(2025, 12, 31), DateSerial(2026, 1, 2), Empty
+    Add6 lvRes, lvName, lvStart, lvFinish, lvBack, 12, "Kim", "Next month", DateSerial(2026, 1, 1), DateSerial(2026, 1, 1), Empty
 
     ' ---- QV01-QV04: who goes where, and in what order ----
-    QuickViewLists 8, lvRes, lvName, lvStart, lvFinish, lvBack, today, tRows, wRows, nT, nW
+    QuickViewLists N, lvRes, lvName, lvStart, lvFinish, lvBack, today, tRows, bRows, nT, bN
     Check "QV01 Today list = Amy, Zed (covers today, sorted by name)", _
         nT = 2 And tRows(0, 0) = "Amy" And tRows(1, 0) = "Zed", "nT=" & nT & " first=" & SafeCell(tRows, 0, 0)
-    Check "QV02 Coming up = Bob, Dan, Fay (sorted by start; ended Cat, Eve and too-late Gus excluded)", _
-        nW = 3 And wRows(0, 0) = "Bob" And wRows(1, 0) = "Dan" And wRows(2, 0) = "Fay", _
-        "nW=" & nW & " first=" & SafeCell(wRows, 0, 0)
+    Check "QV02 Next 7 days (11-17 Dec) = Bob, Dan, Fay (by start; ended Cat, Eve not listed)", _
+        bN(1) = 3 And bRows(1)(0, 0) = "Bob" And bRows(1)(1, 0) = "Dan" And bRows(1)(2, 0) = "Fay", _
+        "n=" & bN(1) & " first=" & SafeCell(bRows(1), 0, 0)
     Check "QV03 Row columns: leave, From, To, Back on", _
         tRows(0, 1) = "Sick" And tRows(0, 2) = Format(DateSerial(2025, 12, 10), "ddd dd-mmm") And _
         tRows(0, 3) = Format(DateSerial(2025, 12, 10), "ddd dd-mmm") And tRows(0, 4) = Format(DateSerial(2025, 12, 11), "ddd dd-mmm"), _
         SafeCell(tRows, 0, 1) & "|" & SafeCell(tRows, 0, 2) & "|" & SafeCell(tRows, 0, 4)
 
-    QuickViewLists 8, lvRes, lvName, lvStart, lvFinish, lvBack, DateSerial(2025, 12, 13), tRows, wRows, nT, nW
-    Check "QV04 Saturday 13-Dec: nobody today; coming up = Dan, Fay, Gus (14-Dec to 20-Dec)", _
-        nT = 0 And IsEmpty(tRows) And nW = 3 And wRows(0, 0) = "Dan" And wRows(2, 0) = "Gus", "nT=" & nT & " nW=" & nW
+    QuickViewLists N, lvRes, lvName, lvStart, lvFinish, lvBack, DateSerial(2025, 12, 13), tRows, bRows, nT, bN
+    Check "QV04 Saturday 13-Dec: nobody today; tabs = Dan, Fay, Gus | Hal, Ivy | Jon", _
+        nT = 0 And IsEmpty(tRows) And bN(1) = 3 And bRows(1)(2, 0) = "Gus" And bN(2) = 2 And _
+        bRows(2)(0, 0) = "Hal" And bN(3) = 1 And bRows(3)(0, 0) = "Jon", _
+        "nT=" & nT & " n=" & bN(1) & "/" & bN(2) & "/" & bN(3)
 
     ' ---- QV05-QV08: the window itself (needs frmLeaveQuickView imported) ----
-    QuickViewLists 8, lvRes, lvName, lvStart, lvFinish, lvBack, today, tRows, wRows, nT, nW
+    QuickViewLists N, lvRes, lvName, lvStart, lvFinish, lvBack, today, tRows, bRows, nT, bN
+    For k = 1 To 3
+        bTab(k) = QuickTabName(today, k) & "  (" & bN(k) & ")"
+        bHdr(k) = "STARTING " & UCase$(QuickTabName(today, k))
+    Next k
     Set qv = VBA.UserForms.Add("frmLeaveQuickView")
-    qv.Fill "T", "S", "ON LEAVE TODAY  (2)", tRows, "COMING UP  (3)", wRows, "N"
-    Check "QV05 Window lists 2 today and 3 coming up, 5 columns", _
+    qv.Fill "T", "S", "ON LEAVE TODAY  (2)", tRows, bTab, bHdr, bRows, "N"
+    Check "QV05 Window lists 2 today and 3 on the first tab, 5 columns", _
         qv.Controls("lstToday").ListCount = 2 And qv.Controls("lstWeek").ListCount = 3 And _
         qv.Controls("lstToday").ColumnCount = 5 And qv.Controls("lstToday").List(0, 0) = "Amy", _
         qv.Controls("lstToday").ListCount & "/" & qv.Controls("lstWeek").ListCount
-    Check "QV06 Headings and text filled", _
+    Check "QV06 Headings, text and tab captions filled", _
         InStr(qv.Controls("lblTodayHdr").Caption, "ON LEAVE TODAY") > 0 And qv.Controls("lblTitle").Caption = "T" And _
-        qv.Controls("lblNext").Caption = "N", qv.Controls("lblTodayHdr").Caption
+        qv.Controls("lblNext").Caption = "N" And qv.Controls("tabWhen").Tabs(0).Caption = "Next 7 days  (3)" And _
+        qv.Controls("tabWhen").Tabs(1).Caption = "Week after  (2)" And qv.Controls("tabWhen").Tabs(2).Caption = "Rest of " & Format(DateSerial(2025, 12, 1), "mmm") & "  (2)", _
+        qv.Controls("tabWhen").Tabs(0).Caption & " | " & qv.Controls("tabWhen").Tabs(2).Caption
     Check "QV07 Export not chosen until the button is pressed; Export is Enter, Close is Esc", _
         qv.ExportChosen = False And qv.Controls("btnExport").Default And qv.Controls("btnClose").Cancel, ""
-    qv.Fill "T", "S", "H", Empty, "W", Empty, "N"
-    Check "QV08 Empty lists show 'Nobody'", _
-        qv.Controls("lstToday").ListCount = 1 And qv.Controls("lstToday").List(0, 0) = "Nobody", ""
+    qv.Controls("tabWhen").Value = 1
+    Check "QV08 Clicking the Week after tab shows Gus, Hal and its heading", _
+        qv.Controls("lstWeek").ListCount = 2 And qv.Controls("lstWeek").List(0, 0) = "Gus" And _
+        InStr(qv.Controls("lblWeekHdr").Caption, "WEEK AFTER") > 0, qv.Controls("lblWeekHdr").Caption
+    qv.Fill "T", "S", "H", Empty, bTab, bHdr, noRows, "N"
+    Check "QV09 Empty lists show 'Nobody'", _
+        qv.Controls("lstToday").ListCount = 1 And qv.Controls("lstToday").List(0, 0) = "Nobody" And _
+        qv.Controls("lstWeek").List(0, 0) = "Nobody", ""
     Unload qv
 
-    ' ---- QV09: a leave that ended yesterday is never shown (the 10-Dec-2026 confusion) ----
-    QuickViewLists 8, lvRes, lvName, lvStart, lvFinish, lvBack, DateSerial(2025, 12, 11), tRows, wRows, nT, nW
-    Check "QV09 Thursday 11-Dec: Amy (ended 10-Dec) and Cat not listed; today = Bob, Zed", _
-        nT = 2 And tRows(0, 0) = "Bob" And tRows(1, 0) = "Zed" And nW = 3 And wRows(0, 0) = "Dan", _
-        "nT=" & nT & " nW=" & nW
+    ' ---- QV10-QV12: tab edges, ended leaves, month-end rollover ----
+    QuickViewLists N, lvRes, lvName, lvStart, lvFinish, lvBack, today, tRows, bRows, nT, bN
+    Check "QV10 On 10-Dec: Week after = Gus, Hal; Rest of month = Ivy, Jon; Kim (1-Jan) not listed", _
+        bN(2) = 2 And bRows(2)(0, 0) = "Gus" And bRows(2)(1, 0) = "Hal" And bN(3) = 2 And _
+        bRows(3)(0, 0) = "Ivy" And bRows(3)(1, 0) = "Jon", "n=" & bN(2) & "/" & bN(3)
+    QuickViewLists N, lvRes, lvName, lvStart, lvFinish, lvBack, DateSerial(2025, 12, 11), tRows, bRows, nT, bN
+    Check "QV11 Thursday 11-Dec: Amy (ended 10-Dec) and Cat not listed; today = Bob, Zed", _
+        nT = 2 And tRows(0, 0) = "Bob" And tRows(1, 0) = "Zed" And bN(1) = 3 And bRows(1)(0, 0) = "Dan", _
+        "nT=" & nT & " n1=" & bN(1)
+    Check "QV12 Month end: on 16-Dec tab 3 ends 31-Dec; on 17-Dec and 20-Dec it runs to 31-Jan", _
+        QuickTabEnd(DateSerial(2025, 12, 16), 3) = DateSerial(2025, 12, 31) And _
+        QuickTabEnd(DateSerial(2025, 12, 17), 3) = DateSerial(2026, 1, 31) And _
+        QuickTabStart(DateSerial(2025, 12, 20), 3) = DateSerial(2026, 1, 4) And _
+        QuickTabName(DateSerial(2025, 12, 20), 3) = "Rest of " & Format(DateSerial(2026, 1, 1), "mmm"), _
+        Format(QuickTabEnd(DateSerial(2025, 12, 17), 3), "dd-mmm-yyyy")
 
 Finish:
     f = FreeFile

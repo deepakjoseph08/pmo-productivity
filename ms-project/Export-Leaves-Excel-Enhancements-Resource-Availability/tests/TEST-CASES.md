@@ -1,11 +1,11 @@
 # Leave export macro - test cases and expected answers
 
-Status: **GOLD STANDARD** for TC01-TC56 / SC01-SC16 (TC01-TC46 / SC01-SC14 signed off by Deepak
+Status: **GOLD STANDARD** for TC01-TC56 / SC01-SC16 (TC48-TC59 rewritten 10-Dec-2026 for the 3 coming-up tabs, see below) (TC01-TC46 / SC01-SC14 signed off by Deepak
 on 08-Dec-2026; TC47-TC55 / SC15-SC16 for the quick view signed off by him the same evening). Expected answers were
 worked by hand, recomputed independently by a judge agent, and matched by real MS Project +
 Excel 365 on Deepak's PC (last run 08-Dec-2026 at commit 6155a8e with the built window:
 55 of 55, exit code 0; quick checks 16 of 16). 10-Dec-2026: quick view changed to "today + coming
-up 7 days" at Deepak's request; TC49, TC51-TC53 updated and TC56 added; PC run 10-Dec-2026 at commit a8966cd: 56 of 56, exit code 0. Rerun both scripts after ANY change to the macro; change an expected answer only
+up 7 days" at Deepak's request; TC49, TC51-TC53 updated and TC56 added; PC run 10-Dec-2026 at commit a8966cd: 56 of 56, exit code 0. Later 10-Dec-2026: coming-up table split into 3 tabs (Next 7 days, Week after, Rest of month) at Deepak's request; quick-view cases now TC48-TC59, so the full run is 59 checks - needs a fresh PC run. Rerun both scripts after ANY change to the macro; change an expected answer only
 with Deepak's agreement.
 
 Each case names the requirements (R#) it proves; see `REQUIREMENTS.md`.
@@ -112,18 +112,22 @@ not allow overlapping exceptions on one calendar, so the spanning leave has its 
 - **TC43** (R2) If Project accepted "Cost leave" on the cost resource, it is not exported.
 
 ### Quick-view window (R46-R49), via `tests/QuickViewSelfTest.bas` imported with the form
-Sample week Mon 08-Dec-2025, today Wed 10-Dec-2025. Leaves: Zed 08-12 Dec (back 15-Dec),
-Amy 10-10 Dec (back 11-Dec), Bob 11-12 Dec, Cat 05-09 Dec, Dan 15-16 Dec, Eve 01-05 Dec.
+Today Wed 10-Dec-2025, so the tabs are 11-17 Dec, 18-24 Dec and 25-31 Dec. Leaves: Zed 08-12 Dec
+(back 15-Dec), Amy 10-10 Dec (back 11-Dec), Bob 11-12 Dec, Cat 05-09 Dec, Dan 15-16 Dec, Eve 01-05 Dec,
+Fay 17-19 Dec, Gus 18 Dec, Hal 24-26 Dec, Ivy 25 Dec, Jon 31 Dec-02 Jan, Kim 01 Jan 2026.
 - **TC47** Form files frmLeaveQuickView.frm + .frx are in the repo next to the macro.
 - **TC48 (QV01)** Today = Amy, Zed (sorted by name).
-- **TC49 (QV02)** Today Wed 10-Dec-2025, coming up 11-Dec to 17-Dec = Bob, Dan, Fay (sorted by start); Cat and Eve (ended) and Gus (starts 18-Dec, one day too late) not listed.
+- **TC49 (QV02)** Next 7 days = Bob, Dan, Fay (sorted by start); Cat and Eve (ended) not listed.
 - **TC50 (QV03)** Amy's row: Sick | Wed 10-Dec | Wed 10-Dec | Thu 11-Dec.
-- **TC51 (QV04)** On Saturday 13-Dec: nobody today; coming up 14-Dec to 20-Dec = Dan, Fay, Gus.
-- **TC52 (QV05)** Window shows 2 + 3 rows, 5 columns, Amy first.
-- **TC53 (QV06)** Headings, title and bottom line filled.
+- **TC51 (QV04)** On Saturday 13-Dec: nobody today; tabs = Dan, Fay, Gus | Hal, Ivy | Jon.
+- **TC52 (QV05)** Window shows 2 today + 3 on the first tab, 5 columns, Amy first.
+- **TC53 (QV06)** Headings, title, bottom line and tab captions "Next 7 days  (3)", "Week after  (2)", "Rest of Dec  (2)".
 - **TC54 (QV07)** Export not chosen until pressed; Export = Enter, Close = Esc.
-- **TC55 (QV08)** An empty table shows "Nobody".
-- **TC56 (QV09)** On Thursday 11-Dec: Amy (one-day leave on 10-Dec) and Cat are not listed anywhere; today = Bob, Zed; coming up starts with Dan.
+- **TC55 (QV08)** Clicking the Week after tab shows Gus, Hal and a WEEK AFTER heading.
+- **TC56 (QV09)** An empty table shows "Nobody" (today and the tab).
+- **TC57 (QV10)** On 10-Dec: Week after = Gus, Hal; Rest of Dec = Ivy, Jon; Kim (01-Jan) not listed.
+- **TC58 (QV11)** On Thursday 11-Dec: Amy (one-day leave on 10-Dec) and Cat not listed anywhere; today = Bob, Zed; Next 7 days starts with Dan.
+- **TC59 (QV12)** Month end: on 16-Dec tab 3 ends 31-Dec; on 17-Dec it runs to 31-Jan; on 20-Dec it is 04-Jan to 31-Jan, named "Rest of Jan".
 
 ## Run 2 - plan with no leaves
 - **TC44** (R6) One work resource, no leaves: macro finishes (no error box within the time limit); Leaves A2 = "No leaves found on work resources."; no Monthly View.
@@ -153,7 +157,7 @@ Each was proven by deliberately breaking a copy of the macro and watching the ch
 - **SC16** (R49) The form is reached late-bound (UserForms.Add) with a Yes/No text fallback.
 
 ## Checked by hand (a modal box would stop the automated run)
-- **MC01** (R44, R46-R48) Run ExportResourceLeavesToExcel on Resources_File.mpp: the status bar shows progress; the window lists the right people for today and the next 7 days, with no leave that has already ended; Close ends with no Excel; running again and pressing Export opens the report; the status bar is back to normal.
+- **MC01** (R44, R46-R48) Run ExportResourceLeavesToExcel on Resources_File.mpp: the status bar shows progress; the window lists the right people for today and on each of the 3 tabs, with no leave that has already ended; Close ends with no Excel; running again and pressing Export opens the report; the status bar is back to normal.
 
 ## Not testable by running (code review only)
 - R11 time portions (Project exceptions carry no time), R20 fallback message on non-365
