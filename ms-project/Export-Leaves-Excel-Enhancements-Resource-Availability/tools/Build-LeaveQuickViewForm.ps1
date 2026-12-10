@@ -25,17 +25,16 @@ $code = Get-Content -Raw -Path $CodePath
 
 # Colours as Office stores them (R + G*256 + B*65536)
 function RGBc($r, $g, $b) { $r + 256 * $g + 65536 * $b }
-$RED    = RGBc 255 199 206
-$ORANGE = RGBc 255 224 178
-$DARK   = RGBc 64 64 64
-$GREYT  = RGBc 110 110 110
-$BLUE   = RGBc 47 84 150
+# Navy palette (user's choice, 10-Dec-2026): one formal blue, its neighbour on the colour
+# wheel, soft neutrals, and the opposite colour (muted gold) only as the Today marker.
+$NAVY   = RGBc 31 58 95      # main colour: title, chosen tab, tab line, Export button
+$SLATE  = RGBc 74 106 138    # neighbour: column names, other tabs' text
+$MIST   = RGBc 228 235 242   # section headings
+$GOLD   = RGBc 201 151 59    # opposite colour: Today marker only
+$TABOFF = RGBc 184 199 214   # other tabs' outline
+$GRIDB  = RGBc 220 226 233   # table lines
+$GREYT  = RGBc 107 119 133   # subtitle and bottom line
 $WHITE  = RGBc 255 255 255
-$HEADG  = RGBc 89 89 89      # table header row
-$GRIDB  = RGBc 191 191 191   # table outer lines
-$TABON  = RGBc 232 137 12    # chosen tab and the line under the tabs
-$TABOFF = RGBc 208 138 42    # other tabs' outline
-$TABTX  = RGBc 138 90 18     # other tabs' text
 
 $pj = New-Object -ComObject MSProject.Application
 try {
@@ -68,35 +67,39 @@ try {
     $colW = @(150, 130, 90, 90, 90)
     $colNames = @('Engineer', 'Leave', 'From', 'To', 'Back on')
 
-    [void](Add-Label 'lblTitle' 'Who is on leave' $L 10 $W 24 14 $true $DARK $null)
+    [void](Add-Label 'lblTitle' 'Who is on leave' $L 10 $W 24 14 $true $NAVY $null)
     [void](Add-Label 'lblSub' '' $L 36 $W 16 8 $false $GREYT $null)
 
     $y = 60
-    foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Fra = 'fraToday'; Back = $RED; H = 106 },
-                       @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Fra = 'fraWeek';  Back = $ORANGE; H = 121; Tabs = $true })) {
+    foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Fra = 'fraToday'; Mark = $GOLD; H = 106 },
+                       @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Fra = 'fraWeek';  Mark = $NAVY; H = 121; Tabs = $true })) {
         if ($sec.Tabs) {
             # Coming-up tabs as 3 labels (a TabStrip cannot be styled). Captions with counts
             # and the chosen/other colours are set at run time by SelectTab in the form code.
             $tx = $L
             foreach ($t in @(@{ N = 'lblTab1'; C = 'Next 7 days' }, @{ N = 'lblTab2'; C = 'Week after' }, @{ N = 'lblTab3'; C = 'Rest of month' })) {
-                $tl = Add-Label $t.N $t.C $tx $y 150 22 10 $false $TABTX $WHITE
+                $tl = Add-Label $t.N $t.C $tx $y 150 22 10 $false $SLATE $WHITE
                 $tl.BorderStyle = 1; $tl.BorderColor = $TABOFF; $tl.TextAlign = 2   # 2 = centre
                 $tx += 156
             }
             $y += 22
-            [void](Add-Label 'lblTabLine' '' $L $y $W 3 2 $false $TABON $TABON)
+            [void](Add-Label 'lblTabLine' '' $L $y $W 3 2 $false $NAVY $NAVY)
             $y += 3
         }
-        [void](Add-Label $sec.Hdr '' $L $y $W 20 10 $true $DARK $sec.Back)
+        # Heading on mist, with a 4 pt marker on the left (gold = today, navy = coming up)
+        [void](Add-Label ($sec.Hdr + 'Mark') '' $L $y 4 20 2 $false $sec.Mark $sec.Mark)
+        [void](Add-Label $sec.Hdr '' ($L + 4) $y ($W - 4) 20 10 $true $NAVY $MIST)
         $y += 22
-        # Dark header row: cells overlap by 1 pt so the lines are single
+        # Header row: white, slate bold names, navy line under it; cells overlap by 1 pt
         $x = $L
         for ($i = 0; $i -lt 5; $i++) {
-            $h = Add-Label ("{0}{1}" -f $sec.Col, ($i + 1)) (' ' + $colNames[$i]) $x $y ($colW[$i] + 1) 17 9 $true $WHITE $HEADG
+            $h = Add-Label ("{0}{1}" -f $sec.Col, ($i + 1)) (' ' + $colNames[$i]) $x $y ($colW[$i] + 1) 17 9 $true $SLATE $WHITE
             $h.BorderStyle = 1; $h.BorderColor = $GRIDB
             $x += $colW[$i]
         }
         $y += 16
+        [void](Add-Label ($sec.Col + 'Line') '' $L $y ($colW | Measure-Object -Sum).Sum 2 2 $false $NAVY $NAVY)
+        $y += 2
         # Rows are drawn at run time as striped label cells inside this scrolling frame
         $fra = Add-Ctl 'Forms.Frame.1' $sec.Fra $L $y $W $sec.H
         $fra.Caption = ''
@@ -106,14 +109,14 @@ try {
         $fra.BackColor = $WHITE
         $y += $sec.H + 10
     }
-    [void](Add-Label 'lblNext' '' $L $y $W 16 9 $false $DARK $null)
+    [void](Add-Label 'lblNext' '' $L $y $W 16 9 $false $GREYT $null)
     $y += 26
 
     $b1 = Add-Ctl 'Forms.CommandButton.1' 'btnExport' ($L + $W - 250) $y 150 30
     $b1.Caption = 'Export to Excel'; $b1.FontSize = 10; $b1.FontBold = $true; $b1.Default = $true
-    $b1.BackColor = $BLUE; $b1.ForeColor = $WHITE
+    $b1.BackColor = $NAVY; $b1.ForeColor = $WHITE
     $b2 = Add-Ctl 'Forms.CommandButton.1' 'btnClose' ($L + $W - 90) $y 90 30
-    $b2.Caption = 'Close'; $b2.FontSize = 10; $b2.Cancel = $true
+    $b2.Caption = 'Close'; $b2.FontSize = 10; $b2.Cancel = $true; $b2.ForeColor = $NAVY; $b2.BackColor = $WHITE
 
     $comp.Properties.Item('Height').Value = $y + 30 + 40
 

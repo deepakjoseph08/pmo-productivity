@@ -107,8 +107,10 @@ Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08
   by start date; the orange heading shows the tab's dates and count. Leaves that have
   already ended are never shown (replaces the Monday-Sunday "ALSO OUT THIS WEEK" table,
   which listed finished leaves). Look (10-Dec-2026): the tabs are 3 button-style labels
-  (chosen = solid orange, white bold text; others white with an orange outline); both
-  tables have a dark header row, rows alternating white / light grey and thin grid lines. Columns: Engineer, Leave, From, To, Back on
+  (chosen = solid navy, white bold text; others white with a light blue outline); both
+  tables have a header row with a navy line under it, rows alternating white / Cloud
+  Dancer off-white and thin grid lines. Navy palette: navy 31,58,95; slate 74,106,138;
+  mist 228,235,242 headings; muted gold 201,151,59 only as the Today marker. Columns: Engineer, Leave, From, To, Back on
   (first base-calendar working day after the leave). Empty table shows "Nobody". A line
   says ended leaves are not shown; a subtitle gives file name, engineers checked, leaves,
   working days lost and read time.

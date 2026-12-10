@@ -75,14 +75,14 @@ Public Sub TEST_QuickViewSelfTest()
     Check "QV07 Export not chosen until the button is pressed; Export is Enter, Close is Esc", _
         qv.ExportChosen = False And qv.Controls("btnExport").Default And qv.Controls("btnClose").Cancel, ""
     ' QV13 is measured here (first tab chosen) but reported last, so TC48-TC59 keep their numbers
-    lookOk = qv.CellBack(2, 0, 0) = RGB(255, 255, 255) And qv.CellBack(2, 1, 0) = RGB(242, 242, 242) And _
-        qv.CellBack(2, 2, 3) = RGB(255, 255, 255) And qv.Controls("lblTab1").BackColor = RGB(232, 137, 12) And _
+    lookOk = qv.CellBack(2, 0, 0) = RGB(255, 255, 255) And qv.CellBack(2, 1, 0) = RGB(240, 238, 233) And _
+        qv.CellBack(2, 2, 3) = RGB(255, 255, 255) And qv.Controls("lblTab1").BackColor = RGB(31, 58, 95) And _
         qv.Controls("lblTab2").BackColor = RGB(255, 255, 255) And qv.Controls("lblTab3").BackColor = RGB(255, 255, 255)
     lookDetail = qv.CellBack(2, 1, 0) & " / " & qv.Controls("lblTab1").BackColor
     qv.SelectTab 2
     Check "QV08 Clicking the Week after tab shows Gus, Hal and its heading", _
         qv.RowCount(2) = 2 And qv.CellText(2, 0, 0) = "Gus" And qv.CellText(2, 1, 0) = "Hal" And qv.ChosenTab = 2 And _
-        qv.Controls("lblTab2").BackColor = RGB(232, 137, 12) And qv.Controls("lblTab1").BackColor = RGB(255, 255, 255) And _
+        qv.Controls("lblTab2").BackColor = RGB(31, 58, 95) And qv.Controls("lblTab1").BackColor = RGB(255, 255, 255) And _
         InStr(qv.Controls("lblWeekHdr").Caption, "WEEK AFTER") > 0, qv.Controls("lblWeekHdr").Caption
     qv.Fill "T", "S", "H", Empty, bTab, bHdr, noRows, "N"
     Check "QV09 Empty lists show 'Nobody'", _
@@ -104,7 +104,7 @@ Public Sub TEST_QuickViewSelfTest()
         QuickTabStart(DateSerial(2025, 12, 20), 3) = DateSerial(2026, 1, 4) And _
         QuickTabName(DateSerial(2025, 12, 20), 3) = "Rest of " & Format(DateSerial(2026, 1, 1), "mmm"), _
         Format(QuickTabEnd(DateSerial(2025, 12, 17), 3), "dd-mmm-yyyy")
-    Check "QV13 Look: rows striped white / light grey, chosen tab solid orange, others white", lookOk, lookDetail
+    Check "QV13 Look: rows striped white / Cloud Dancer, chosen tab solid navy, others white", lookOk, lookDetail
 
 Finish:
     f = FreeFile
