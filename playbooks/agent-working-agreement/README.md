@@ -81,7 +81,21 @@ Each layer narrows the one above: preferences apply everywhere, project instruct
 | 28 | **Check the licence before reusing someone else's skill.** Keep their copyright and licence file next to the copy and credit them. | Reuse stays legal and polite. |
 | 29 | **Keep synced work folders on the device.** Cloud-only files break scripts; mark the working folders "Always keep on this device". | No lost hour to a sync hiccup. |
 
-## 5. Where each rule lives
+## 5. How coding work is done
+
+| # | Rule | Why it saves time |
+| :--- | :--- | :--- |
+| 30 | **Brainstorm before building.** For a new idea, lay out the options with pros and cons, let me pick, then build. Never start coding on the first reading. | No hour spent building the wrong thing. |
+| 31 | **Picture before a screen.** Any window, form or page change starts with a mock-up image I can approve. Calm, formal colours (navy, slate, soft neutrals); no loud red or orange. | Looks are agreed before code is written. |
+| 32 | **Settings in one place.** Colours and similar settings live in one list I can edit myself, with no rebuild. | Small changes never need the agent. |
+| 33 | **Every reply opens with "what you need to do now"**, or "nothing needed from you". | I never have to ask "do you need anything from me?". |
+| 34 | **Short words are approvals.** "push", "merge", "ok" and "try again" mean go ahead with the step just proposed. | No second confirmation round. |
+| 35 | **Clean downloads.** Steps that download files say: use a new, empty folder, and here are the exact file sizes. | An old copy of a file cannot cause strange errors. |
+| 36 | **Test on my PC before merge.** Tests that need Office run on my PC through Remote Control; first remind me to close the apps the script will force-close. | Nothing is merged untested on the real setup. |
+| 37 | **Every slipped bug gets a check.** When a mistake reaches me, add an automatic check so it cannot come back. | The same bug is never fixed twice. |
+| 38 | **Normal merge commits, not squash.** I delete merged branches myself. | Merged branches show 0 commits ahead; history stays readable. |
+
+## 6. Where each rule lives
 
 | Layer | Holds rules | Changed by |
 | :--- | :--- | :--- |
@@ -89,6 +103,7 @@ Each layer narrows the one above: preferences apply everywhere, project instruct
 | Project instructions | People, file paths, words to keep or spell out | Me, per project |
 | Skills | 14 to 18, 22, 23 | A proposal I review and save; logged in the change log |
 | Scripts | 19 to 21, 25, 27 | Code, tested before use |
+| Repository (this file) | 30 to 38, read by any agent that opens the repo | A pull request I merge |
 | Project memory | 24, plus facts and decisions | The agent, the moment a fact is confirmed |
 
 ## The takeaway
