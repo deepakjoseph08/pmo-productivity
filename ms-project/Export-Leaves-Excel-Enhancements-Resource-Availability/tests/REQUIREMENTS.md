@@ -100,11 +100,13 @@ Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08
 - **R46** ExportResourceLeavesToExcel first reads every leave into memory, then shows a
   "Who is on leave" window before any Excel is started.
 - **R47** The window has an ON LEAVE TODAY table (red heading; leaves covering today,
-  sorted by engineer) and an ALSO OUT THIS WEEK table (orange heading; other leaves
-  overlapping Monday-Sunday of this week, sorted by start date). Columns: Engineer, Leave,
-  From, To, Back on (first base-calendar working day after the leave). Empty table shows
-  "Nobody". A line gives next week's engineer count; a subtitle gives file name, engineers
-  checked, leaves, working days lost and read time.
+  sorted by engineer) and a COMING UP table (orange heading; leaves that start tomorrow up
+  to today + 7 days, sorted by start date, heading shows both dates). Leaves that have
+  already ended are never shown (changed 10-Dec-2026 from a Monday-Sunday "ALSO OUT THIS
+  WEEK" table, which listed finished leaves). Columns: Engineer, Leave, From, To, Back on
+  (first base-calendar working day after the leave). Empty table shows "Nobody". A line
+  says ended leaves are not shown; a subtitle gives file name, engineers checked, leaves,
+  working days lost and read time.
 - **R48** "Export to Excel" (Enter) builds the same Excel report as before; "Close" (Esc,
   or the window's X) ends with no Excel started.
 - **R49** If the form file is not imported, the same content appears in a Yes/No text box

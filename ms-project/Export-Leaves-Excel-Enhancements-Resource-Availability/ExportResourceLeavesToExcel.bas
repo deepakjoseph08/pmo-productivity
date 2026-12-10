@@ -74,13 +74,18 @@ Option Explicit
 '   * Quick view (user's choice, 08-Dec-2026): on a busy day the user mainly wants "who
 '     is on leave today / this week". ExportResourceLeavesToExcel reads every leave into
 '     memory first (phase 1, progress on Project's status bar), then shows the
-'     frmLeaveQuickView window: ON LEAVE TODAY (red) and ALSO OUT THIS WEEK (orange)
-'     tables - Engineer | Leave | From | To | Back on - plus a next-week count, with
+'     frmLeaveQuickView window: ON LEAVE TODAY (red) and COMING UP (orange)
+'     tables - Engineer | Leave | From | To | Back on - with
 '     "Export to Excel" and "Close". Excel is only started (phase 2) on Export; Close
 '     ends with no Excel. If the form file is not imported, a Yes/No text box is shown
 '     instead. The form is reached late-bound (UserForms.Add) so this module compiles
 '     without it. ExportResourceLeavesToExcel_Silent skips the window and always builds
 '     Excel - the automated tests use it. Status bar is reset on every exit, incl. Fail.
+'   * Quick view looks ahead from TODAY, not Mon-Sun (user's choice, 10-Dec-2026). On a
+'     Thursday the old ALSO OUT THIS WEEK table listed leaves that had ended Mon-Wed, which
+'     confused the user. COMING UP = leaves starting tomorrow to today + AHEAD_DAYS (7),
+'     whatever the weekday. Finished leaves are never shown; the next-week count line was
+'     removed. The Excel week highlights (Mon-Sun, this/next week) are NOT changed.
 '     Phase 2 writes Leaves and LeaveDays as one block each (Range.Value = array); the
 '     row-number join (LeaveDays col A = Leaves row) is unchanged.
 '   * Before adding ANY conditional format, Monthly View A5 is selected: Excel resolves
@@ -154,6 +159,7 @@ Option Explicit
 
 Private Const DATE_FMT As String = "dd-mmm-yyyy ddd"
 Private Const MONTH_FMT As String = "mmm-yyyy"
+Private Const AHEAD_DAYS As Long = 7   ' quick view COMING UP: tomorrow to today + 7 days
 
 ' Run this one (Alt+F8): reads every leave with live progress on Project's status bar,
 ' shows "Who is on leave" (today + this week) and builds the Excel report only if you
@@ -177,9 +183,9 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
     Dim minDate As Date, maxDate As Date, m As Date
     Dim daysExpr As String, f As String
     ' Progress + quick view (added 08-Dec-2026)
-    Dim t0 As Single, nWork As Long, iWork As Long, nEng As Long, nNext As Long
-    Dim hasLeave As Boolean, inNext As Boolean
-    Dim wkStart As Date, msg As String
+    Dim t0 As Single, nWork As Long, iWork As Long, nEng As Long
+    Dim hasLeave As Boolean
+    Dim msg As String
     ' Phase 1 keeps every leave in memory, so Excel is only started if it is needed.
     ' Leave i is written to row i + 1 of "Leaves"; LeaveDays col A stores that row number.
     Dim nLv As Long, lvRes() As String, lvName() As String, lvStart() As Variant
@@ -189,7 +195,6 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
 
     On Error GoTo Fail
     t0 = Timer
-    wkStart = Date - Weekday(Date, vbMonday) + 1   ' Monday of this week
     For Each r In ThisProject.Resources
         If Not r Is Nothing Then
             If r.Type = pjResourceTypeWork Then nWork = nWork + 1
@@ -206,11 +211,10 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
             If r.Type = pjResourceTypeWork Then
                 iWork = iWork + 1
                 ShowProgress "Leave export: reading engineer " & iWork & " of " & nWork & " (" & r.Name & ")..."
-                hasLeave = False: inNext = False
+                hasLeave = False
                 Set baseCal = GetBaseCalendar(r)
                 For Each ex In r.Calendar.Exceptions
                     hasLeave = True
-                    If Int(ex.Start) <= wkStart + 13 And Int(ex.Finish) >= wkStart + 7 Then inNext = True
                     nLv = nLv + 1
                     If nLv > UBound(lvRes) Then
                         ReDim Preserve lvRes(1 To 2 * nLv): ReDim Preserve lvName(1 To 2 * nLv)
@@ -238,8 +242,8 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
                     Next d
                     lvDays(nLv) = leaveDays
                     ' "Back on" = first base-calendar working day after the leave; only
-                    ' needed for leaves the quick view can show (overlapping this week)
-                    If showSummary And Int(ex.Start) <= wkStart + 6 And Int(ex.Finish) >= wkStart Then
+                    ' needed for leaves the quick view can show (today to today + AHEAD_DAYS)
+                    If showSummary And Int(ex.Start) <= Date + AHEAD_DAYS And Int(ex.Finish) >= Date Then
                         lvBack(nLv) = NextWorkingDay(baseCal, CDate(Int(ex.Finish)))
                     End If
 
@@ -248,7 +252,6 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
                     If nLv = 1 Or ex.Finish > maxDate Then maxDate = ex.Finish
                 Next ex
                 If hasLeave Then nEng = nEng + 1
-                If inNext Then nNext = nNext + 1
             End If
         End If
     Next r
@@ -261,8 +264,8 @@ Private Sub RunLeaveExport(ByVal showSummary As Boolean)
                 vbInformation, "Who is on leave"
             Exit Sub
         End If
-        If Not AskQuickView(nLv, lvRes, lvName, lvStart, lvFinish, lvBack, wkStart, _
-                nWork, nEng, nNext, nDy, Timer - t0) Then Exit Sub   ' Close = no Excel at all
+        If Not AskQuickView(nLv, lvRes, lvName, lvStart, lvFinish, lvBack, _
+                nWork, nEng, nDy, Timer - t0) Then Exit Sub   ' Close = no Excel at all
     End If
 
     ' ---------- Phase 2: build the Excel report ----------
@@ -497,29 +500,28 @@ Private Function NextWorkingDay(cal As Calendar, ByVal afterDate As Date) As Var
     NextWorkingDay = Empty
 End Function
 
-' Shows "Who is on leave" (today + rest of this week) and returns True if the user wants
+' Shows "Who is on leave" (today + coming up in the next AHEAD_DAYS days) and returns True if the user wants
 ' the Excel report. Uses the frmLeaveQuickView window when it has been imported into this
 ' file; if it has not, falls back to a plain Yes/No message box so the macro still works.
 ' The form is reached late-bound (UserForms.Add) so this module compiles without it.
 Private Function AskQuickView(ByVal nLv As Long, lvRes() As String, lvName() As String, _
-        lvStart() As Variant, lvFinish() As Variant, lvBack() As Variant, ByVal wkStart As Date, _
-        ByVal nWork As Long, ByVal nEng As Long, ByVal nNext As Long, ByVal nDy As Long, _
+        lvStart() As Variant, lvFinish() As Variant, lvBack() As Variant, _
+        ByVal nWork As Long, ByVal nEng As Long, ByVal nDy As Long, _
         ByVal secs As Single) As Boolean
     Dim nT As Long, nW As Long
     Dim tRows As Variant, wRows As Variant, qv As Object
     Dim title As String, subTitle As String, tHdr As String, wHdr As String, nextTxt As String
     Dim txt As String
 
-    QuickViewLists nLv, lvRes, lvName, lvStart, lvFinish, lvBack, wkStart, Date, tRows, wRows, nT, nW
+    QuickViewLists nLv, lvRes, lvName, lvStart, lvFinish, lvBack, Date, tRows, wRows, nT, nW
 
     title = "Who is on leave  -  " & Format(Date, "dddd dd-mmm-yyyy")
     subTitle = ThisProject.Name & "  |  " & nWork & " engineers checked  |  " & nLv & " leaves  |  " & _
                nDy & " working days lost  |  read in " & Format(secs, "0.0") & " s"
     tHdr = "ON LEAVE TODAY  (" & nT & ")"
-    wHdr = "ALSO OUT THIS WEEK,  " & Format(wkStart, "dd-mmm") & " to " & Format(wkStart + 6, "dd-mmm") & _
+    wHdr = "COMING UP,  " & Format(Date + 1, "ddd dd-mmm") & " to " & Format(Date + AHEAD_DAYS, "ddd dd-mmm") & _
            "  (" & nW & ")"
-    nextTxt = "Next week (" & Format(wkStart + 7, "dd-mmm") & " to " & Format(wkStart + 13, "dd-mmm") & "):  " & _
-              nNext & " engineer" & IIf(nNext = 1, "", "s") & " out.  Export to Excel for the full picture."
+    nextTxt = "Leaves that have already ended are not shown.  Export to Excel for the full picture."
 
     On Error GoTo NoForm
     Set qv = VBA.UserForms.Add("frmLeaveQuickView")
@@ -538,12 +540,13 @@ NoForm:
     AskQuickView = (MsgBox(txt, vbYesNo + vbQuestion, "Who is on leave") = vbYes)
 End Function
 
-' Splits leaves into "covers todayDate" (sorted by engineer) and "elsewhere in the week
-' starting wkStart" (sorted by start date), as table rows for the quick view. Public only so
+' Splits leaves into "covers todayDate" (sorted by engineer) and "coming up": starts after
+' todayDate but within AHEAD_DAYS of it (sorted by start date), as table rows for the quick
+' view. Leaves that ended before todayDate are in neither list. Public only so
 ' tests/QuickViewSelfTest.bas can call it with a pinned date; it has arguments, so it does
 ' not appear in the Alt+F8 list.
 Public Sub QuickViewLists(ByVal nLv As Long, lvRes() As String, lvName() As String, _
-        lvStart() As Variant, lvFinish() As Variant, lvBack() As Variant, ByVal wkStart As Date, _
+        lvStart() As Variant, lvFinish() As Variant, lvBack() As Variant, _
         ByVal todayDate As Date, tRows As Variant, wRows As Variant, nT As Long, nW As Long)
     Dim tIdx() As Long, wIdx() As Long, i As Long
     nT = 0: nW = 0
@@ -551,12 +554,12 @@ Public Sub QuickViewLists(ByVal nLv As Long, lvRes() As String, lvName() As Stri
     For i = 1 To nLv
         If Int(lvStart(i)) <= todayDate And Int(lvFinish(i)) >= todayDate Then
             nT = nT + 1: tIdx(nT) = i                           ' covers today
-        ElseIf Int(lvStart(i)) <= wkStart + 6 And Int(lvFinish(i)) >= wkStart Then
-            nW = nW + 1: wIdx(nW) = i                           ' elsewhere in this week
+        ElseIf Int(lvStart(i)) > todayDate And Int(lvStart(i)) <= todayDate + AHEAD_DAYS Then
+            nW = nW + 1: wIdx(nW) = i                           ' coming up (next AHEAD_DAYS days)
         End If
     Next i
     SortIdx tIdx, nT, lvRes, lvStart, True     ' today: by engineer name
-    SortIdx wIdx, nW, lvRes, lvStart, False    ' this week: by start date
+    SortIdx wIdx, nW, lvRes, lvStart, False    ' coming up: by start date
     tRows = QuickRows(tIdx, nT, lvRes, lvName, lvStart, lvFinish, lvBack)
     wRows = QuickRows(wIdx, nW, lvRes, lvName, lvStart, lvFinish, lvBack)
 End Sub
