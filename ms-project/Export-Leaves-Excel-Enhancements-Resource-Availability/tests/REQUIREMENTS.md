@@ -100,10 +100,13 @@ Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08
 - **R46** ExportResourceLeavesToExcel first reads every leave into memory, then shows a
   "Who is on leave" window before any Excel is started.
 - **R47** The window has an ON LEAVE TODAY table (red heading; leaves covering today,
-  sorted by engineer) and a COMING UP table (orange heading; leaves that start tomorrow up
-  to today + 7 days, sorted by start date, heading shows both dates). Leaves that have
-  already ended are never shown (changed 10-Dec-2026 from a Monday-Sunday "ALSO OUT THIS
-  WEEK" table, which listed finished leaves). Columns: Engineer, Leave, From, To, Back on
+  sorted by engineer) and below it one coming-up table with 3 tabs (changed 10-Dec-2026):
+  "Next 7 days (n)" = today+1 to +7, "Week after (n)" = +8 to +14, "Rest of <month> (n)" =
+  +15 to month end; if fewer than 15 days are left in the month, the third tab runs to the
+  end of next month. Each leave is listed once, in the tab its start date falls in, sorted
+  by start date; the orange heading shows the tab's dates and count. Leaves that have
+  already ended are never shown (replaces the Monday-Sunday "ALSO OUT THIS WEEK" table,
+  which listed finished leaves). Columns: Engineer, Leave, From, To, Back on
   (first base-calendar working day after the leave). Empty table shows "Nobody". A line
   says ended leaves are not shown; a subtitle gives file name, engineers checked, leaves,
   working days lost and read time.
