@@ -25,8 +25,9 @@ $code = Get-Content -Raw -Path $CodePath
 
 # Colours as Office stores them (R + G*256 + B*65536)
 function RGBc($r, $g, $b) { $r + 256 * $g + 65536 * $b }
-# Navy palette (user's choice, 10-Dec-2026): one formal blue, its neighbour on the colour
-# wheel, soft neutrals, and the opposite colour (muted gold) only as the Today marker.
+# Navy palette (user's choice, 10-Dec-2026). These colours only make the form look right in
+# the VBA designer: at run time the window repaints itself from the COLOURS list at the top
+# of frmLeaveQuickView.code.vba (LoadColours / ApplyColours). Change colours THERE.
 $NAVY   = RGBc 31 58 95      # main colour: title, chosen tab, tab line, Export button
 $SLATE  = RGBc 74 106 138    # neighbour: column names, other tabs' text
 $MIST   = RGBc 228 235 242   # section headings

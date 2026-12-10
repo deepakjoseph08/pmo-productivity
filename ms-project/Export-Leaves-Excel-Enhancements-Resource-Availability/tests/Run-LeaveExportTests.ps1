@@ -494,7 +494,7 @@ try {
     Check 'TC46 Pool exported although a blank plan was in front' ($front.Name -eq $script:decoyName -and $front.Resources.Count -eq 0 -and $rows.Count -eq $expCount) "front='$($front.Name)' rows=$($rows.Count)"
     $front = $null
 
-    # TC47-TC60: quick-view window and its lists, via tests/QuickViewSelfTest.bas
+    # TC47-TC61: quick-view window and its lists, via tests/QuickViewSelfTest.bas
     Check 'TC47 Quick-view form file present (frmLeaveQuickView.frm + .frx)' (Test-Path $formFrm) $formFrm
     Remove-Item $selfOut -ErrorAction SilentlyContinue
     try { [void]$pj.Macro('TEST_QuickViewSelfTest') } catch { }

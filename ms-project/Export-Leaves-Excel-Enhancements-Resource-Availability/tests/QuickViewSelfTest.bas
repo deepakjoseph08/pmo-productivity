@@ -17,7 +17,7 @@ Public Sub TEST_QuickViewSelfTest()
     Dim tRows As Variant, bRows As Variant, nT As Long, bN As Variant
     Dim today As Date, qv As Object, f As Integer, k As Long
     Dim bTab(1 To 3) As String, bHdr(1 To 3) As String, noRows(1 To 3) As Variant
-    Dim lookOk As Boolean, lookDetail As String
+    Dim lookOk As Boolean, lookDetail As String, colOk As Boolean, colDetail As String
 
     On Error GoTo Crash
     results = ""
@@ -87,6 +87,14 @@ Public Sub TEST_QuickViewSelfTest()
     qv.Fill "T", "S", "H", Empty, bTab, bHdr, noRows, "N"
     Check "QV09 Empty lists show 'Nobody'", _
         qv.RowCount(1) = 1 And qv.CellText(1, 0, 0) = "Nobody" And qv.CellText(2, 0, 0) = "Nobody" And qv.ChosenTab = 1, ""
+    ' QV14 (reported last): one colour changed in the COLOURS list repaints every part using it
+    colOk = qv.Controls("lblTitle").ForeColor = RGB(31, 58, 95) And qv.Controls("lblTodayHdrMark").BackColor = RGB(201, 151, 59)
+    qv.ColMain = RGB(10, 120, 30)
+    qv.ApplyColours
+    colOk = colOk And qv.Controls("lblTitle").ForeColor = RGB(10, 120, 30) And qv.Controls("btnExport").BackColor = RGB(10, 120, 30) And _
+        qv.Controls("lblTab1").BackColor = RGB(10, 120, 30) And qv.Controls("lblWeekColLine").BackColor = RGB(10, 120, 30) And _
+        qv.Controls("lblTodayHdrMark").BackColor = RGB(201, 151, 59)
+    colDetail = qv.Controls("lblTitle").ForeColor & " / " & qv.Controls("lblTab1").BackColor
     Unload qv
 
     ' ---- QV10-QV12: tab edges, ended leaves, month-end rollover ----
@@ -105,6 +113,7 @@ Public Sub TEST_QuickViewSelfTest()
         QuickTabName(DateSerial(2025, 12, 20), 3) = "Rest of " & Format(DateSerial(2026, 1, 1), "mmm"), _
         Format(QuickTabEnd(DateSerial(2025, 12, 17), 3), "dd-mmm-yyyy")
     Check "QV13 Look: rows striped white / Cloud Dancer, chosen tab solid navy, others white", lookOk, lookDetail
+    Check "QV14 Colours come from the one COLOURS list: changing the main colour repaints title, tab, line, Export", colOk, colDetail
 
 Finish:
     f = FreeFile

@@ -4,21 +4,41 @@ Option Explicit
 ' Built by tools/Build-LeaveQuickViewForm.ps1 - change this file and rebuild, do not edit
 ' the form by hand, so the repo copy stays the source of truth.
 '
-' Look (user's choices, 10-Dec-2026): navy palette, see the build script. The two tables are grids of Label cells drawn at run
-' time inside the scrolling frames fraToday / fraWeek, because a ListBox cannot do shaded
-' rows or grid lines. Rows alternate white / Cloud Dancer off-white with thin blue-grey
-' lines, and blank striped rows fill the rest of the frame. The 3 coming-up tabs are the
-' labels lblTab1..lblTab3: the chosen one is solid navy with white bold text, the others
-' white with a light blue outline and slate text. Column widths below must match $colW in the build script.
+' Look (user's choices, 10-Dec-2026): navy palette. The two tables are grids of Label cells
+' drawn at run time inside the scrolling frames fraToday / fraWeek, because a ListBox
+' cannot do shaded rows or grid lines. Blank striped rows fill the rest of each frame. The
+' 3 coming-up tabs are the labels lblTab1..lblTab3. Column widths in DrawRows must match
+' $colW in the build script.
 
 Public ExportChosen As Boolean
 
+'==========================================================================================
+' COLOURS - change them here, in the VBA editor of Resources_File.mpp. No rebuild needed:
+' the window paints itself from this list every time it opens (ApplyColours). Each value
+' is RGB(red, green, blue), 0-255. Colours set by the build script are overwritten.
+'==========================================================================================
+Public ColMain As Long        ' title, chosen tab, line under tabs and column names, Export button
+Public ColNeighbour As Long   ' column names, other tabs' text
+Public ColHeading As Long     ' background of the two section headings
+Public ColStripe As Long      ' every other table row
+Public ColGrid As Long        ' table lines, other tabs' outline
+Public ColToday As Long       ' small marker left of "On leave today"
+Public ColCellText As Long    ' text in the table rows
+Public ColQuiet As Long       ' subtitle and the line at the bottom
+
+Private Sub LoadColours()
+    ColMain = RGB(31, 58, 95)          ' navy
+    ColNeighbour = RGB(74, 106, 138)   ' slate
+    ColHeading = RGB(228, 235, 242)    ' mist
+    ColStripe = RGB(240, 238, 233)     ' Cloud Dancer (Pantone colour of 2026)
+    ColGrid = RGB(220, 226, 233)       ' light blue-grey
+    ColToday = RGB(201, 151, 59)       ' muted gold
+    ColCellText = RGB(38, 50, 63)      ' near-black blue
+    ColQuiet = RGB(107, 119, 133)      ' grey
+End Sub
+'==========================================================================================
+
 Private Const ROW_H As Single = 15
-Private Const FILL_ON As Long = &H5F3A1F       ' RGB(31,58,95)    navy: chosen tab
-Private Const TEXT_OFF As Long = &H8A6A4A      ' RGB(74,106,138)  slate: other tabs' text
-Private Const LINE_OFF As Long = &HD6C7B8      ' RGB(184,199,214) other tabs' outline
-Private Const STRIPE As Long = &HE9EEF0        ' RGB(240,238,233) Cloud Dancer: every other row
-Private Const GRID As Long = &HE9E2DC          ' RGB(220,226,233) cell lines
 
 Private mHdr As Variant, mRows As Variant, mCap As Variant   ' per-tab heading, rows, caption (1..3)
 Private mTab As Long
@@ -31,6 +51,8 @@ Private mText(1 To 2) As Variant                ' what each table shows (for the
 Public Sub Fill(ByVal title As String, ByVal subTitle As String, ByVal todayHdr As String, _
         tRows As Variant, bTab As Variant, bHdr As Variant, bRows As Variant, ByVal nextText As String)
     ExportChosen = False
+    LoadColours
+    ApplyColours
     Me.Caption = "Who is on leave"
     lblTitle.Caption = title
     lblSub.Caption = subTitle
@@ -41,6 +63,31 @@ Public Sub Fill(ByVal title As String, ByVal subTitle As String, ByVal todayHdr 
     SelectTab 1
 End Sub
 
+' Paints the fixed parts of the window from the COLOURS list. Public so the self-test
+' can change a colour and repaint.
+Public Sub ApplyColours()
+    Dim i As Long, sec As Variant
+    lblTitle.ForeColor = ColMain
+    lblSub.ForeColor = ColQuiet
+    lblNext.ForeColor = ColQuiet
+    lblTodayHdrMark.BackColor = ColToday
+    lblWeekHdrMark.BackColor = ColMain
+    lblTabLine.BackColor = ColMain
+    For Each sec In Array("Today", "Week")
+        Me.Controls("lbl" & sec & "Hdr").BackColor = ColHeading
+        Me.Controls("lbl" & sec & "Hdr").ForeColor = ColMain
+        Me.Controls("lbl" & sec & "ColLine").BackColor = ColMain
+        Me.Controls("fra" & sec).BorderColor = ColGrid
+        For i = 1 To 5
+            Me.Controls("lbl" & sec & "Col" & i).ForeColor = ColNeighbour
+            Me.Controls("lbl" & sec & "Col" & i).BorderColor = ColGrid
+        Next i
+    Next sec
+    btnExport.BackColor = ColMain: btnExport.ForeColor = vbWhite
+    btnClose.ForeColor = ColMain
+    If Not IsEmpty(mCap) Then SelectTab mTab
+End Sub
+
 ' Shows coming-up tab k (1..3): styles the three tab labels, sets the heading, draws rows.
 Public Sub SelectTab(ByVal k As Long)
     Dim i As Long, t As Object
@@ -49,9 +96,9 @@ Public Sub SelectTab(ByVal k As Long)
         Set t = Me.Controls("lblTab" & i)
         t.Caption = mCap(i)
         If i = k Then
-            t.BackColor = FILL_ON: t.ForeColor = vbWhite: t.BorderColor = FILL_ON: t.Font.Bold = True
+            t.BackColor = ColMain: t.ForeColor = vbWhite: t.BorderColor = ColMain: t.Font.Bold = True
         Else
-            t.BackColor = vbWhite: t.ForeColor = TEXT_OFF: t.BorderColor = LINE_OFF: t.Font.Bold = False
+            t.BackColor = vbWhite: t.ForeColor = ColNeighbour: t.BorderColor = ColGrid: t.Font.Bold = False
         End If
     Next i
     lblWeekHdr.Caption = "  " & mHdr(k)
@@ -117,10 +164,10 @@ Private Sub DrawRows(ByVal which As Long, fra As Object, rows As Variant)
             cell.Width = colW(c) + 1: cell.Height = ROW_H + 1
             cell.Caption = " " & txt(r, c)
             cell.BackStyle = 1
-            If r Mod 2 = 1 Then cell.BackColor = STRIPE Else cell.BackColor = vbWhite
-            cell.BorderStyle = 1: cell.BorderColor = GRID
+            If r Mod 2 = 1 Then cell.BackColor = ColStripe Else cell.BackColor = vbWhite
+            cell.BorderStyle = 1: cell.BorderColor = ColGrid
             cell.Font.Name = "Segoe UI": cell.Font.Size = 9
-            cell.ForeColor = &H3F3226   ' RGB(38,50,63)
+            cell.ForeColor = ColCellText
             cell.WordWrap = False
             x = x + colW(c)
         Next c
