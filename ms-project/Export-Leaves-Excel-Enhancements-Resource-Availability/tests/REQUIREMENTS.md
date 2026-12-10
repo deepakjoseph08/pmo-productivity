@@ -120,3 +120,7 @@ Status: GOLD STANDARD - reviewed by the judge agent and signed off by Deepak, 08
   (Yes = export), so the macro never breaks. The form is reached late-bound.
 - **R50** ExportResourceLeavesToExcel_Silent shows no window and always builds Excel;
   the Excel output is identical to before (Leaves/LeaveDays now written in one block each).
+- **R51** (10-Dec-2026, user's choice) Opening Resources_File.mpp shows the "Who is on leave"
+  window on its own, every time it opens (read-only or read-write), through Project_Open in
+  ThisProject (ThisProject-AutoOpen.vba). It calls ExportResourceLeavesToExcel, never the
+  _Silent variant. Chosen over a desktop launcher script and a toolbar button.

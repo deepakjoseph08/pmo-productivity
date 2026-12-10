@@ -240,6 +240,14 @@ bad = decl_after_proc(src) or decl_after_proc(form_code)
 check("SC17 Module-level declarations come before the first procedure (macro and window code)",
       bad is None, f"found after a procedure: {bad}")
 
+# SC18 Auto-open snippet for ThisProject: Project_Open runs the main macro (with the window)
+auto = (HERE.parent / "ThisProject-AutoOpen.vba").read_text(encoding="utf-8-sig")
+auto_code = "\n".join(strip_comment(l).strip() for l in auto.replace("\r\n", "\n").split("\n"))
+check("SC18 ThisProject auto-open calls ExportResourceLeavesToExcel (window), not _Silent",
+      re.search(r"Private Sub Project_Open\(ByVal pj As Project\)", auto_code) is not None
+      and re.search(r"^ExportResourceLeavesToExcel$", auto_code, re.M) is not None
+      and "_Silent" not in auto_code and "CreateObject" not in auto_code)
+
 width = max(len(c) for c, _, _ in results)
 fails = 0
 for case, ok, detail in results:
