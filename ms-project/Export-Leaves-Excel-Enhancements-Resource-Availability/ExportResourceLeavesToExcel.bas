@@ -99,6 +99,10 @@ Option Explicit
 '     ALL window colours live in ONE list (COLOURS / LoadColours) at the top of the form's
 '     code and are applied every time it opens, so the user can recolour in the VBA editor
 '     with no rebuild (user's choice, 10-Dec-2026).
+'   * Auto-open (user's choice, 10-Dec-2026): ThisProject-AutoOpen.vba is pasted into
+'     Resources_File.mpp > ThisProject. Its Project_Open calls ExportResourceLeavesToExcel,
+'     so the window shows every time the pool is opened (read-only or read-write). Rejected:
+'     a desktop launcher script and a toolbar button. The pool prompt cannot be skipped.
 '     Phase 2 writes Leaves and LeaveDays as one block each (Range.Value = array); the
 '     row-number join (LeaveDays col A = Leaves row) is unchanged.
 '   * Before adding ANY conditional format, Monthly View A5 is selected: Excel resolves

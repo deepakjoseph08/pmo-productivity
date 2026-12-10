@@ -158,8 +158,10 @@ Each was proven by deliberately breaking a copy of the macro and watching the ch
 - **SC15** (R46, R48) Excel is only started after the quick view, and Close exits before it.
 - **SC16** (R49) The form is reached late-bound (UserForms.Add) with a Yes/No text fallback.
 - **SC17** VBA compile rule: every module-level declaration (Public/Private/Dim/Const) comes before the first procedure, in the macro and in tools/frmLeaveQuickView.code.vba. Added 10-Dec-2026 after a declaration placed after LoadColours stopped the window compiling ("Variable not defined").
+- **SC18** (R51) ThisProject-AutoOpen.vba has Project_Open that calls ExportResourceLeavesToExcel (not the _Silent variant) and nothing else that builds Excel.
 
 ## Checked by hand (a modal box would stop the automated run)
+- **MC02** (R51) With ThisProject-AutoOpen.vba pasted into ThisProject and saved: close Project, double-click Resources_File.mpp, answer the pool prompt; the window appears on its own (both for Read-only and Read-write). Also open a plan that SHARES the pool: note whether the window pops up then too (expected: it may, because the pool opens in the background; report it). Result 10-Dec-2026: PASS on Deepak's PC for the direct double-click, after adding his PMO_WORKSPACE folder as a Project Trusted Location (otherwise a Security Notice blocks macros first). Sharer case not yet checked.
 - **MC01** (R44, R46-R48) Run ExportResourceLeavesToExcel on Resources_File.mpp: the status bar shows progress; the window lists the right people for today and on each of the 3 tabs, with no leave that has already ended; Close ends with no Excel; running again and pressing Export opens the report; the status bar is back to normal.
 
 ## Not testable by running (code review only)
