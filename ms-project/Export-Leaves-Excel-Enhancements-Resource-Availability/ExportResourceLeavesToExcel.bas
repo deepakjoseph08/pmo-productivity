@@ -93,6 +93,12 @@ Option Explicit
 '     is listed once, in the tab its START date falls in. When fewer than 15 days are left
 '     in the month, tab 3 runs to the end of NEXT month ("Rest of Jan") so it is never
 '     empty by design. Rules live in QuickTabStart / QuickTabEnd / QuickTabName.
+'   * Window look (user's choice, 10-Dec-2026): tabs are 3 labels styled as buttons, and
+'     both tables are grids of label cells drawn by the form (striped rows, grid lines),
+'     because a ListBox or TabStrip cannot be styled. See tools/frmLeaveQuickView.code.vba.
+'     ALL window colours live in ONE list (COLOURS / LoadColours) at the top of the form's
+'     code and are applied every time it opens, so the user can recolour in the VBA editor
+'     with no rebuild (user's choice, 10-Dec-2026).
 '     Phase 2 writes Leaves and LeaveDays as one block each (Range.Value = array); the
 '     row-number join (LeaveDays col A = Leaves row) is unchanged.
 '   * Before adding ANY conditional format, Monthly View A5 is selected: Excel resolves
