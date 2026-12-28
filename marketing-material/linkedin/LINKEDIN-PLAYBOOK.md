@@ -1,7 +1,8 @@
 # LinkedIn playbook for #QuickPMO posts
 
 How every LinkedIn post about a tool in this repo is written, designed, approved and filed.
-Learned from the first post, "Who is on leave today?" (08-Dec-2026). Follow this for every new post.
+Learned from the first post, "Who is on leave today?" (08-Dec-2026). The navy and red carousel and the plain-English voice
+came with "Who stops the kid's video?" (approved 29-Dec-2026) and are now the house style. Follow this for every new post.
 
 ## 1. What a #QuickPMO post is
 
@@ -11,47 +12,64 @@ Learned from the first post, "Who is on leave today?" (08-Dec-2026). Follow this
 
 ## 2. Shape of the post: pain, then action, then solution
 
+Tell it as a story, in this order. The labels below are for planning only: don't print them in the post.
+
 | Part | What goes in it |
 |---|---|
-| Hook (1 to 2 lines) | A real moment under pressure, e.g. "Stand-up starts in 30 seconds. Someone asks..." |
-| 😩 THE PAIN | How it was done before, step by step, and what it cost (time, mistakes). Use real numbers, e.g. "nearly 2 minutes". |
-| 🎯 THE ACTION | The one question that changed the approach, e.g. "What do I actually open this report for?" |
-| ✅ THE SOLUTION | What the tool does now, in 3 short emoji bullets, and what the person does with it day to day. |
-| 🧪 Proof | How it was tested, e.g. "55 automated checks on my own machine". |
-| 💡 Lesson | One line that applies beyond this tool. |
-| 🔓 Code link | "It's open source (MIT licence)..." plus one link to the code folder on main. |
-| 💬 Question | One question that invites readers to reply. |
-| Hashtags | #QuickPMO first, then #ProjectManagement #PMO #MSProject #Productivity #OpenSource (adjust to the tool). |
+| Hook (1 to 2 lines) | A real moment, e.g. "My kid watches videos on my laptop, and I'm not always in the room when it's time to stop." |
+| Pain | How it was done before and what it cost. Use real details, e.g. "sw60 waits 100 seconds". |
+| Action | What was actually needed. |
+| Solution | What the tool does now, and what the person does with it day to day. |
+| Proof | How it was tested, e.g. "It passed 32 automated checks on my laptop". |
+| The catch | What it doesn't do, said plainly. |
+| Code link | "The code is free to use (MIT licence)" plus one link to the code folder on main. |
+| Question | One question that invites readers to reply. |
+| Hashtags | #QuickPMO first, then about five that fit the tool. |
 
 ## 3. Writing rules
 
-- Use emojis as section markers and bullet markers, about one per paragraph. Don't scatter them mid-sentence.
+- Write human English, not AI English. Read it aloud: if Deepak wouldn't say it to a friend, rewrite it.
+- No emoji headings or emoji bullets. One emoji in the whole post is plenty.
+- Avoid the usual AI habits: "not X, only Y" lines, everything in threes, "the lesson for me", and slogans at the end.
+- Admit the odd or imperfect bits. They make it sound like a person.
 - Short paragraphs, 1 to 3 lines each. Plain Indian English.
 - Use hyphens, never em dashes.
 - Every claim must be true and checked. Don't claim a speed or a number that nobody has measured (e.g. "under 1 second") until it has been timed on the real file.
 - Link to the code only. Do NOT link to the pull request: readers want the tool, not how it was reviewed.
 - Never name colleagues, the company or the HR system's data. Use made-up names (Amy, Bob, Cat, Zed) in examples.
 
-## 4. The image
+## 4. The carousel (house theme: navy, red and white space)
 
-- Size: 1080 x 1350 (tall, so it fills more of the mobile feed). Render at 2x.
-- Layout, top to bottom:
-  1. #QuickPMO tag.
-  2. The question as a headline, plus a one-line subtitle.
-  3. BEFORE: the old steps as boxes with arrows, and the time it took, in red.
-  4. AFTER: a clean mock-up of the tool, with made-up names.
-  5. A one-line payoff in green.
-  6. A dark strip: "MIT open source" badge + github.com/deepakjoseph08/pmo-productivity.
-  7. Footer: what it's built with, and "Deepak Joseph".
-- Colours: light red for "today/now" (#FFC7CE), light orange for "later" (#FFE0B2), indigo tag, green for the result.
-- Build it as HTML and screenshot it, and keep the HTML as the source so the image can be edited later.
+- Format: a PDF of about 7 slides, 1080 x 1350 each, uploaded on LinkedIn with "Add a document".
+- One idea per slide: one headline, and at most one or two short lines under it.
+- Keep the background white with 100 px side margins, and leave plenty of the slide empty. Only the last slide is solid navy.
+
+| Colour | Code | Use |
+|---|---|---|
+| Navy | `#12264f` | Headlines, main shapes, last slide background |
+| Red | `#d3202f` | One accent per slide at most, on the words that matter |
+| Grey blue | `#5d6a86` | Supporting text and footer |
+| Pale line | `#dfe4ee` | Thin lines and borders |
+
+- Font: Segoe UI. Cover headline 92 px, other headlines 72 px, supporting text 38 px.
+- Footer: "Deepak Joseph" on the left, "2 / 7" on the right. #QuickPMO goes on the last slide.
+- Photos: royalty-free only, and CC0 (public domain) by choice, because this repo is public. Tint them navy so they look like a set. No children's faces. List every source in the post's README.
+- The colours sit at the top of the HTML, so they can be changed in one place.
+- Usual order: question, problem, what I tried, what I wanted, the tool, what happens now, question and link.
+- No headline should leave a single word alone on its last line.
+
+To make a new one, copy `wifi-tray/linkedin-carousel-source.html`, change the words and photos, then run this from `marketing-material/linkedin/`:
+
+```
+python build_carousel.py <content-name>/linkedin-carousel-source.html
+```
 
 ## 5. Process: from idea to posted
 
 ```mermaid
 flowchart TB
   A["Tool change merged and tested"] --> B["Draft post: pain, action, solution"]
-  B --> C["Build image from the HTML template"]
+  B --> C["Build carousel from the HTML template"]
   C --> D{"Deepak reviews"}
   D -->|"Edits"| B
   D -->|"Approved"| E["File in marketing-material/linkedin/content-name/"]
@@ -68,21 +86,25 @@ flowchart TB
 marketing-material/
   linkedin/
     LINKEDIN-PLAYBOOK.md          (this file)
-    <content-name>/               e.g. who-is-on-leave-today
+    build_carousel.py             turns the HTML into the PDF
+    <content-name>/               e.g. wifi-tray
       README.md                   what it is, which script it promotes, approval date
       linkedin-post.md            the post text, ready to paste
-      linkedin-image.png          1080 x 1350
-      linkedin-image-source.html  edit this, then screenshot at 1080 x 1350
+      linkedin-carousel.pdf       the slides, ready to upload
+      linkedin-carousel-source.html  edit this, then run build_carousel.py
+      photos/                     the tinted photos
 ```
 
-Use `who-is-on-leave-today/` as the reference example.
+Use `wifi-tray/` as the reference example. `who-is-on-leave-today/` is the older single-image style.
 
 ## 7. Checklist before asking for approval
 
 - [ ] The hook is a real moment, not a generic statement.
-- [ ] Pain, action, solution, proof, lesson, code link and question are all there.
+- [ ] Pain, action, solution, proof, the catch, code link and question are all there, without printed labels.
+- [ ] Read aloud, it sounds like Deepak talking.
 - [ ] Every number has been checked, and there are no untimed speed claims.
 - [ ] Only the code link is included, with no pull request link.
-- [ ] No real names or company data, in the text or in the image.
-- [ ] The image is 1080 x 1350, nothing wraps or overflows, and the repo address is readable.
+- [ ] No real names or company data, in the text or on the slides.
+- [ ] Slides are 1080 x 1350 in navy, red and white, nothing overflows, and the repo address is readable.
+- [ ] Every photo is royalty-free and its source is in the README.
 - [ ] There are no em dashes.

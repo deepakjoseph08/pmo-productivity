@@ -9,6 +9,7 @@ A collection of lightweight, practical VBA macros designed to eliminate repetiti
 | **Excel** | [`excel/FormatCustomDate.bas`](excel/FormatCustomDate.bas) | Applies `dd-mmm-yyyy ddd` date formatting to selected cells and enables AutoFilter on the active table. Packaged as a global `.xlam` add-in. |
 | **MS Project** | [`ms-project/ExportResourceLeaves.bas`](ms-project/ExportResourceLeaves.bas) | Extracts resource calendar leave exceptions from MS Project into a clean Excel report (with options for all leaves or specific year/month filters). |
 | **MS Project** | [`ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/) | Enhanced leave export: working days lost per leave (respects the base calendar's weekends and public holidays) and a live **From / To month** resource-availability view in Excel 365. |
+| **Windows** | [`windows/wifi-tray/`](windows/wifi-tray/) | A tray app that turns Wi-Fi off when a countdown ends: set it on a dial, hover to see the time left, one click to reconnect. |
 | **Claude skills** | [`skills/prj-ctrl/`](skills/prj-ctrl/) | The prj-ctrl series: six Claude skills for running a PMO project (meeting minutes, register notes, weekly risk review, pending list, risk summary, new-project setup). Real names swapped out. |
 | **Python** | [`tools/skill-publisher/`](tools/skill-publisher/) | Copies Claude skills into this repo with every sensitive name swapped out, and blocks the write and the commit if anything is left. |
 | **Playbook** | [`playbooks/agent-working-agreement/`](playbooks/agent-working-agreement/) | The 29 rules I give Claude (preferences, approvals, live-file checks, script placement) so agent hours go into work instead of re-explaining. |
@@ -191,6 +192,12 @@ Six Claude skills that keep a delivery project's minutes, register and shared op
 Folder: [`tools/skill-publisher/`](tools/skill-publisher/)
 
 Copies a Claude skill into this repo with real company, partner, product and people names swapped for neutral ones, then scans the result again and **refuses to write** if any sensitive term, email, user folder, link or ticket key is left. A pre-commit hook runs the same check on every commit. The list of sensitive words stays outside the repo. Setup and daily use are in its [README](tools/skill-publisher/README.md).
+
+## 6. Windows: WiFi Tray
+
+Folder: [`windows/wifi-tray/`](windows/wifi-tray/)
+
+A small tray app that turns Wi-Fi off when a countdown ends. Set the minutes and seconds on a dial, hover over the icon to see the time left, and choose **Enable Wi-Fi** to cancel the countdown and reconnect. It starts at sign-in and builds with the C# compiler that comes with Windows. Setup is in its [README](windows/wifi-tray/README.md).
 
 ## Licence
 
