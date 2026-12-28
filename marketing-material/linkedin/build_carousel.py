@@ -18,15 +18,25 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 WIDTH, HEIGHT, SCALE = 1080, 1350, 2
 
 
-def wait_for_image(path, seconds=20):
-    # Edge's launcher can exit before the picture is saved, so wait until it opens fully.
-    for _ in range(seconds * 2):
-        try:
-            with Image.open(path) as image:
-                return image.convert("RGB")
-        except OSError:
-            time.sleep(0.5)
-    sys.exit("Edge did not produce a picture. The PC may be low on memory: close some programs and try again.")
+def take_picture(page, shot, profile, seconds=12):
+    # Edge sometimes saves the picture and never closes, or closes before saving.
+    # So wait for the picture itself, then close the Edge started here.
+    # Output is discarded, not captured: Edge's helper processes hold a captured pipe open.
+    edge = subprocess.Popen([
+        EDGE, "--headless", "--disable-gpu", "--hide-scrollbars",
+        f"--user-data-dir={profile}", f"--window-size={WIDTH},{HEIGHT}",
+        f"--force-device-scale-factor={SCALE}", f"--screenshot={shot}", page.as_uri(),
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(seconds * 4):
+            try:
+                with Image.open(shot) as image:
+                    return image.convert("RGB")
+            except OSError:
+                time.sleep(0.25)
+        return None
+    finally:
+        edge.kill()
 
 
 def remove_folder(folder):
@@ -41,18 +51,19 @@ def remove_folder(folder):
 
 def render_slide(html, number, source, folder):
     # One slide at a time: a single picture of all slides can run a busy PC out of memory.
-    extra = (f'<base href="{source.parent.as_uri()}/">'
-             f"<style>section{{display:none}}section:nth-of-type({number}){{display:block}}</style></head>")
+    # <base> must come first, or fonts named in the page's own <style> are looked up in the wrong folder.
+    base = f'<head><base href="{source.parent.as_uri()}/">'
+    only = f"<style>section{{display:none}}section:nth-of-type({number}){{display:block}}</style></head>"
     page = folder / f"slide{number}.html"
-    page.write_text(html.replace("</head>", extra, 1), encoding="utf-8")
+    page.write_text(html.replace("<head>", base, 1).replace("</head>", only, 1), encoding="utf-8")
     shot = folder / f"slide{number}.png"
-    # Output is discarded, not captured: Edge's helper processes hold a captured pipe open.
-    subprocess.run([
-        EDGE, "--headless", "--disable-gpu", "--hide-scrollbars",
-        f"--user-data-dir={folder / 'profile'}", f"--window-size={WIDTH},{HEIGHT}",
-        f"--force-device-scale-factor={SCALE}", f"--screenshot={shot}", page.as_uri(),
-    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
-    image = wait_for_image(shot)
+    # A new profile for each try, so a stuck Edge cannot block the next one.
+    for attempt in (1, 2):
+        image = take_picture(page, shot, folder / f"profile{number}-{attempt}")
+        if image:
+            break
+    else:
+        sys.exit("Edge did not produce a picture. The PC may be low on memory: close some programs and try again.")
     if image.size != (WIDTH * SCALE, HEIGHT * SCALE):
         sys.exit(f"Slide {number} came out as {image.size}, expected {(WIDTH * SCALE, HEIGHT * SCALE)}")
     return image
@@ -64,7 +75,7 @@ def main():
     source = Path(sys.argv[1]).resolve()
     html = source.read_text(encoding="utf-8")
     count = len(re.findall(r"<section\b", html))
-    if count == 0 or "</head>" not in html:
+    if count == 0 or "<head>" not in html or "</head>" not in html:
         sys.exit(f"No slides found in {source}")
 
     # Not the system temp folder: the Microsoft Store version of Python keeps that private,

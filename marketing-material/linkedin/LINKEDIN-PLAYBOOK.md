@@ -2,7 +2,7 @@
 
 How every LinkedIn post about a tool in this repo is written, designed, approved and filed.
 Learned from the first post, "Who is on leave today?" (08-Dec-2026). The navy and red carousel and the plain-English voice
-came with "Who stops the kid's video?" (approved 29-Dec-2026) and are now the house style. Follow this for every new post.
+came with "Who stops the kid's video?" (approved 29-Dec-2026). Version 2 of that carousel is the house style. Follow this for every new post.
 
 ## 1. What a #QuickPMO post is
 
@@ -41,24 +41,30 @@ Tell it as a story, in this order. The labels below are for planning only: don't
 ## 4. The carousel (house theme: navy, red and white space)
 
 - Format: a PDF of about 7 slides, 1080 x 1350 each, uploaded on LinkedIn with "Add a document".
-- One idea per slide: one headline, and at most one or two short lines under it.
-- Keep the background white with 100 px side margins, and leave plenty of the slide empty. Only the last slide is solid navy.
+- One message per slide, in big type. Skip the small supporting text: if a slide needs explaining, put it in the caption.
+- White background with 80 px side margins and plenty of empty space. Only the last slide is solid navy.
+- Change the scale from slide to slide: a drawing, then plain type, then one giant word, then a cropped photo. Don't repeat the same layout.
+- Pick one memorable idea from the tool itself and let it run through the slides. For WiFi Tray, the app's dial replaces the page number and drains to 00:00. Keep everything else quiet.
 
 | Colour | Code | Use |
 |---|---|---|
-| Navy | `#12264f` | Headlines, main shapes, last slide background |
-| Red | `#d3202f` | One accent per slide at most, on the words that matter |
-| Grey blue | `#5d6a86` | Supporting text and footer |
-| Pale line | `#dfe4ee` | Thin lines and borders |
+| Navy | `#12264f` | Headlines, drawings, last slide background |
+| Red | `#d3202f` | One meaning per carousel, never decoration. For WiFi Tray, red means time |
+| Grey blue | `#5d6a86` | Name in the footer |
+| Pale blue | `#e3e8f2` | Empty part of a dial or bar |
 
-- Font: Segoe UI. Cover headline 92 px, other headlines 72 px, supporting text 38 px.
-- Footer: "Deepak Joseph" on the left, "2 / 7" on the right. #QuickPMO goes on the last slide.
-- Photos: royalty-free only, and CC0 (public domain) by choice, because this repo is public. Tint them navy so they look like a set. No children's faces. List every source in the post's README.
-- The colours sit at the top of the HTML, so they can be changed in one place.
-- Usual order: question, problem, what I tried, what I wanted, the tool, what happens now, question and link.
-- No headline should leave a single word alone on its last line.
+- Don't colour one phrase of a headline. It is a common sign of an AI-made design.
+- Font: Barlow (free, in `wifi-tray/v2/fonts/`). Headlines 96 to 164 px, short lead-in lines 70 px, one giant word up to 424 px, name 34 px. Nothing under 34 px, so it can be read on a phone.
+- Footer: "Deepak Joseph" on the left. #QuickPMO goes on the last slide.
+- The pictures must match the product: no MacBook for a Windows app. Say on the tool slide what it runs on.
+- Photos: royalty-free only, and CC0 (public domain) by choice, because this repo is public. Tint them navy so they look like a set. No children's faces. List every source in the README. If no photo fits, draw it.
+- The cover shows the problem itself, not a mood picture.
+- The last slide asks one question and nothing else. The link goes in the caption, because links inside the PDF can't be clicked.
+- Usual order: question, what I wanted, what I tried, what I needed, the tool, what happens now, question.
+- Don't leave one short word alone on a headline's last line, unless the type is poster size.
+- The colours sit at the top of the HTML. Drawings and dials carry their own copies, so replace the code everywhere when changing one.
 
-To make a new one, copy `wifi-tray/linkedin-carousel-source.html`, change the words and photos, then run this from `marketing-material/linkedin/`:
+To make a new one, copy `wifi-tray/v2/` (without the PDF), change the words and pictures, then run this from `marketing-material/linkedin/`:
 
 ```
 python build_carousel.py <content-name>/linkedin-carousel-source.html
@@ -93,9 +99,10 @@ marketing-material/
       linkedin-carousel.pdf       the slides, ready to upload
       linkedin-carousel-source.html  edit this, then run build_carousel.py
       photos/                     the tinted photos
+      fonts/                      the font files and their licence
 ```
 
-Use `wifi-tray/` as the reference example. `who-is-on-leave-today/` is the older single-image style.
+Use `wifi-tray/v2/` as the reference design. `wifi-tray/` also keeps version 1, for comparison. `who-is-on-leave-today/` is the older single-image style.
 
 ## 7. Checklist before asking for approval
 
@@ -105,6 +112,8 @@ Use `wifi-tray/` as the reference example. `who-is-on-leave-today/` is the older
 - [ ] Every number has been checked, and there are no untimed speed claims.
 - [ ] Only the code link is included, with no pull request link.
 - [ ] No real names or company data, in the text or on the slides.
-- [ ] Slides are 1080 x 1350 in navy, red and white, nothing overflows, and the repo address is readable.
+- [ ] Slides are 1080 x 1350 in navy, red and white, and nothing overflows or overlaps.
+- [ ] Every slide can be read at phone size, and red has only one meaning.
+- [ ] The pictures match the product, and the tool slide says what it runs on.
 - [ ] Every photo is royalty-free and its source is in the README.
 - [ ] There are no em dashes.

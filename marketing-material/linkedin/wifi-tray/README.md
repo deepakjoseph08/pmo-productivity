@@ -5,12 +5,13 @@ LinkedIn collateral for the WiFi Tray app.
 | File | What it is |
 |---|---|
 | `linkedin-post.md` | The post text, ready to paste into LinkedIn |
-| `linkedin-carousel.pdf` | The carousel: 7 slides, 1080 x 1350 |
-| `linkedin-carousel-source.html` | Source of the slides, stacked one below the other. The colours are at the top |
-| `photos/` | The photos, tinted navy |
+| [`v2/`](v2/) | **The carousel to post** (version 2), with its source, photos and font |
+| `linkedin-carousel.pdf` | Version 1, kept for comparison |
+| `linkedin-carousel-source.html` | Source of version 1, stacked one below the other. The colours are at the top |
+| `photos/` | The version 1 photos, tinted navy |
 
 - Tool it promotes: [`windows/wifi-tray`](../../../windows/wifi-tray)
-- Approved by Deepak on 29-Dec-2026.
+- Approved by Deepak on 29-Dec-2026. Version 2 is the one to post.
 
 ## Photos
 
