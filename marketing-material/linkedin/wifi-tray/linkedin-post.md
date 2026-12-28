@@ -1,7 +1,7 @@
 # LinkedIn post: Who stops the kid's video? (#QuickPMO)
 
-Carousel: linkedin-carousel.pdf (7 slides, 1080 x 1350). Upload it on LinkedIn with "Add a document".
-Status: approved by Deepak on 29-Dec-2026.
+Carousel: v2/linkedin-carousel.pdf (7 slides, 1080 x 1350). Upload it on LinkedIn with "Add a document".
+Status: approved by Deepak on 29-Dec-2026, with version 2 of the carousel.
 
 ---
 
