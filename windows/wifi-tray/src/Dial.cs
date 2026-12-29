@@ -38,6 +38,7 @@ namespace WiFiTray
         private int totalSeconds;
         private bool locked;
         private Ring dragging = Ring.None;
+        private int dragPosition; // Where the pointer is; below 0 or above 59 once it passes an end.
 
         public Dial()
         {
@@ -92,23 +93,54 @@ namespace WiFiTray
             return distance > SecondRadius - 18 ? Ring.Seconds : Ring.None;
         }
 
+        private int GetPart(Ring ring) { return ring == Ring.Minutes ? totalSeconds / 60 : totalSeconds % 60; }
+
+        // Each ring stops at 0 and 59, like a kitchen timer.
         private void SetPart(Ring ring, int value)
         {
-            int wrapped = (value % 60 + 60) % 60;
-            if (ring == Ring.Minutes) TotalSeconds = wrapped * 60 + totalSeconds % 60;
-            if (ring == Ring.Seconds) TotalSeconds = totalSeconds / 60 * 60 + wrapped;
+            int stopped = Math.Max(0, Math.Min(59, value));
+            if (ring == Ring.Minutes) TotalSeconds = stopped * 60 + totalSeconds % 60;
+            if (ring == Ring.Seconds) TotalSeconds = totalSeconds / 60 * 60 + stopped;
         }
 
         private void Step(Ring ring, int change)
         {
             if (locked) return;
-            SetPart(ring, (ring == Ring.Minutes ? totalSeconds / 60 : totalSeconds % 60) + change);
+            SetPart(ring, GetPart(ring) + change);
+        }
+
+        private int ValueAt(Point p)
+        {
+            PointF o = Offset(p);
+            return ValueFromPoint(o.X, o.Y);
+        }
+
+        // The shorter way round from one position to a value: 59 to 0 is +1, not -59.
+        private static int ShortestMove(int from, int to)
+        {
+            int move = (to - from) % 60;
+            if (move > 30) move -= 60;
+            if (move < -30) move += 60;
+            return move;
+        }
+
+        private void StartDrag(Point p)
+        {
+            dragging = RingAt(p);
+            int value = ValueAt(p);
+            dragPosition = GetPart(dragging);
+            // A press on the handle picks it up. A press anywhere else on the ring jumps there.
+            if (Math.Abs(ShortestMove(dragPosition, value)) > 1) dragPosition = value;
+            DragTo(p);
         }
 
         private void DragTo(Point p)
         {
-            PointF o = Offset(p);
-            SetPart(dragging, ValueFromPoint(o.X, o.Y));
+            dragPosition += ShortestMove(dragPosition, ValueAt(p));
+            // Forget full extra turns, so they never need unwinding.
+            if (dragPosition <= -60) dragPosition += 60;
+            if (dragPosition >= 119) dragPosition -= 60;
+            SetPart(dragging, dragPosition);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -116,8 +148,7 @@ namespace WiFiTray
             base.OnMouseDown(e);
             Focus();
             if (locked || e.Button != MouseButtons.Left) return;
-            dragging = RingAt(e.Location);
-            DragTo(e.Location);
+            StartDrag(e.Location);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
