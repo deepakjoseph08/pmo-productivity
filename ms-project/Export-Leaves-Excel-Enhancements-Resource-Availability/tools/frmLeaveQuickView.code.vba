@@ -4,7 +4,8 @@ Option Explicit
 ' Built by tools/Build-LeaveQuickViewForm.ps1 - change this file and rebuild, do not edit
 ' the form by hand, so the repo copy stays the source of truth.
 '
-' Look (user's choices, 10-Dec-2026): navy palette. The two tables are grids of Label cells
+' Look (user's choices, 10-Dec-2026; colours 29-Dec-2026): the navy and red house palette, the
+' same values as windows/wifi-tray/settings.ini. Red means one thing: today. The two tables are grids of Label cells
 ' drawn at run time inside the scrolling frames fraToday / fraWeek, because a ListBox
 ' cannot do shaded rows or grid lines. Blank striped rows fill the rest of each frame. The
 ' 3 coming-up tabs are the labels lblTab1..lblTab3. Column widths in DrawRows must match
@@ -38,14 +39,14 @@ Private mText(1 To 2) As Variant                ' what each table shows (for the
 ' Sets the COLOURS list above. All module-level declarations must stay above this, the
 ' first procedure, or VBA will not compile the form.
 Private Sub LoadColours()
-    ColMain = RGB(31, 58, 95)          ' navy
-    ColNeighbour = RGB(74, 106, 138)   ' slate
-    ColHeading = RGB(228, 235, 242)    ' mist
-    ColStripe = RGB(240, 238, 233)     ' Cloud Dancer (Pantone colour of 2026)
-    ColGrid = RGB(220, 226, 233)       ' light blue-grey
-    ColToday = RGB(201, 151, 59)       ' muted gold
-    ColCellText = RGB(38, 50, 63)      ' near-black blue
-    ColQuiet = RGB(107, 119, 133)      ' grey
+    ColMain = RGB(18, 38, 79)          ' navy
+    ColNeighbour = RGB(93, 106, 134)   ' grey blue
+    ColHeading = RGB(227, 232, 242)    ' pale blue
+    ColStripe = RGB(244, 246, 250)     ' lightest blue
+    ColGrid = RGB(227, 232, 242)       ' pale blue
+    ColToday = RGB(211, 32, 47)        ' red = today, nothing else
+    ColCellText = RGB(18, 38, 79)      ' navy
+    ColQuiet = RGB(93, 106, 134)       ' grey blue
 End Sub
 
 ' Fills the window. tRows and each bRows(k) are 0-based 2D arrays (Engineer, Leave, From,

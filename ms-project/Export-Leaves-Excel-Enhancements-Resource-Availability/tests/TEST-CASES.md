@@ -128,8 +128,8 @@ Fay 17-19 Dec, Gus 18 Dec, Hal 24-26 Dec, Ivy 25 Dec, Jon 31 Dec-02 Jan, Kim 01 
 - **TC57 (QV10)** On 10-Dec: Week after = Gus, Hal; Rest of Dec = Ivy, Jon; Kim (01-Jan) not listed.
 - **TC58 (QV11)** On Thursday 11-Dec: Amy (one-day leave on 10-Dec) and Cat not listed anywhere; today = Bob, Zed; Next 7 days starts with Dan.
 - **TC59 (QV12)** Month end: on 16-Dec tab 3 ends 31-Dec; on 17-Dec it runs to 31-Jan; on 20-Dec it is 04-Jan to 31-Jan, named "Rest of Jan".
-- **TC60 (QV13)** Look (navy palette): coming-up rows alternate white / Cloud Dancer (240,238,233); chosen tab solid navy (31,58,95), the other two white.
-- **TC61 (QV14)** Colours come from one COLOURS list at the top of the window code: title is navy and the Today marker gold; after setting ColMain to another colour and repainting, the title, chosen tab, line under the column names and Export button all take it, and the gold marker does not change.
+- **TC60 (QV13)** Look (navy and red house palette, 29-Dec-2026): coming-up rows alternate white / lightest blue (244,246,250); chosen tab solid navy (18,38,79), the other two white.
+- **TC61 (QV14)** Colours come from one COLOURS list at the top of the window code: title is navy and the Today marker red; after setting ColMain to another colour and repainting, the title, chosen tab, line under the column names and Export button all take it, and the gold marker does not change.
 
 ## Run 2 - plan with no leaves
 - **TC44** (R6) One work resource, no leaves: macro finishes (no error box within the time limit); Leaves A2 = "No leaves found on work resources."; no Monthly View.
