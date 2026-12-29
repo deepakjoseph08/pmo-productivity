@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("WiFi Tray")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 
 namespace WiFiTray
 {
@@ -39,6 +40,7 @@ namespace WiFiTray
 
         internal string StatusText = "";
         internal Action<string, string, ToolTipIcon> Notify;
+        internal Action StartLeaves = LeaveTask.Start; // Replaced by the tests.
 
         public TrayApp(IWifi wifi)
         {
@@ -55,9 +57,11 @@ namespace WiFiTray
             Menu.NowChosen += TurnOffNow;
             Menu.CancelChosen += delegate { if (Countdown.Running) ToggleTimer(); };
             Menu.EnableChosen += EnableWifi;
+            Menu.LeavesChosen += OpenLeaves;
 
             menu.Items.Add("Open", null, delegate { ShowPanel(); });
             menu.Items.Add("Enable Wi-Fi", null, delegate { EnableWifi(); });
+            menu.Items.Add("Who is on leave", null, delegate { OpenLeaves(); });
             menu.Items.Add("Exit", null, delegate { ExitThread(); });
             Tray.ContextMenuStrip = menu;
             Tray.MouseClick += OnTrayClick;
@@ -221,6 +225,16 @@ namespace WiFiTray
             }, ui);
         }
 
+        internal void OpenLeaves()
+        {
+            EndHover();
+            Task.Factory.StartNew(delegate { StartLeaves(); }, CancellationToken.None, TaskCreationOptions.None,
+                TaskScheduler.Default).ContinueWith(delegate(Task done)
+            {
+                if (done.IsFaulted) Notify("Could not open the leave window", done.Exception.GetBaseException().Message, ToolTipIcon.Error);
+            }, ui);
+        }
+
         private void ReportError(bool enable, Exception error)
         {
             string title = enable ? "Could not turn Wi-Fi on" : "Could not turn Wi-Fi off";
@@ -311,6 +325,27 @@ namespace WiFiTray
             Tray.Visible = false;
             Tray.Dispose();
             base.ExitThreadCore();
+        }
+    }
+
+    // This app runs as administrator, but MS Project must not. Windows starts the leave window
+    // through its own task, which install.ps1 sets up with normal rights.
+    internal static class LeaveTask
+    {
+        internal const string Name = "WiFiTrayLeaves";
+
+        public static void Start()
+        {
+            var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/run /tn " + Name)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (Process process = Process.Start(info))
+            {
+                if (!process.WaitForExit(10000)) throw new TimeoutException("Windows did not start it within 10 seconds.");
+                if (process.ExitCode != 0) throw new InvalidOperationException("Run install.ps1 again, then try once more.");
+            }
         }
     }
 

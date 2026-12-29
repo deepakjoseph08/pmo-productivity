@@ -154,7 +154,9 @@ namespace WiFiTray
         public readonly FlatButton NowButton = new FlatButton("Now", Theme.Time, Theme.Back);
         public readonly FlatButton StopButton = new FlatButton("Cancel timer", Theme.Soft, Theme.Main);
         public readonly FlatButton EnableButton = new FlatButton("Enable Wi-Fi", Theme.Main, Theme.Back);
+        public readonly FlatButton LeavesButton = new FlatButton("Who is on leave", Theme.Main, Theme.Back);
         public readonly Label Heading = new Label();
+        public readonly Label LeavesHeading = new Label();
         public readonly Label TimeLeft = new Label();
 
         private readonly int bottomRow;
@@ -166,8 +168,9 @@ namespace WiFiTray
         public event Action NowChosen;
         public event Action CancelChosen;
         public event Action EnableChosen;
+        public event Action LeavesChosen;
 
-        public HoverMenu(int[] presets) : base(190, 72 + 31 * Rows(presets))
+        public HoverMenu(int[] presets) : base(190, 134 + 31 * Rows(presets))
         {
             bottomRow = 36 + 31 * Rows(presets);
             Place(Heading, 10, 8, 170, 18);
@@ -175,7 +178,10 @@ namespace WiFiTray
             Place(TimeLeft, 7, 25, 176, 42);
             TimeLeft.Font = new Font("Segoe UI Semibold", 22);
             TimeLeft.ForeColor = Theme.Time;
-            Controls.AddRange(new Control[] { Heading, TimeLeft });
+            Place(LeavesHeading, 10, bottomRow + 43, 170, 18);
+            LeavesHeading.Text = "Team leave";
+            LeavesHeading.ForeColor = Theme.Muted;
+            Controls.AddRange(new Control[] { Heading, TimeLeft, LeavesHeading });
 
             foreach (int minutes in presets)
             {
@@ -187,6 +193,9 @@ namespace WiFiTray
             Add(NowButton, delegate { if (NowChosen != null) NowChosen(); });
             Add(StopButton, delegate { if (CancelChosen != null) CancelChosen(); });
             Add(EnableButton, delegate { if (EnableChosen != null) EnableChosen(); });
+
+            Add(LeavesButton, delegate { if (LeavesChosen != null) LeavesChosen(); });
+            Place(LeavesButton, 10, bottomRow + 62, 170, 26);
 
             var grid = new List<FlatButton>(PresetButtons);
             grid.Add(NowButton);
@@ -254,6 +263,8 @@ namespace WiFiTray
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            using (var line = new SolidBrush(Theme.Soft))
+                e.Graphics.FillRectangle(line, Theme.Px(10), Theme.Px(bottomRow + 36), Theme.Px(170), Theme.Px(1));
             if (!running) return;
             Rectangle bar = BarArea();
             using (var track = new SolidBrush(Theme.Soft)) e.Graphics.FillRectangle(track, bar);

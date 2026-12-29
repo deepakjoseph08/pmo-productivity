@@ -86,7 +86,7 @@ Each layer narrows the one above: preferences apply everywhere, project instruct
 | # | Rule | Why it saves time |
 | :--- | :--- | :--- |
 | 30 | **Brainstorm before building.** For a new idea, lay out the options with pros and cons, let me pick, then build. Never start coding on the first reading. | No hour spent building the wrong thing. |
-| 31 | **Picture before a screen.** Any window, form or page change starts with a mock-up image I can approve. Calm, formal colours (navy, slate, soft neutrals); no loud red or orange. | Looks are agreed before code is written. |
+| 31 | **Picture before a screen.** Any window, form or page change starts with a mock-up image I can approve. Every tool uses the navy and red house colours in `windows/wifi-tray/settings.ini`: navy `#12264f`, red `#d3202f`, grey blue `#5d6a86`, pale blue `#e3e8f2`, on white. Red has one meaning per window, such as "now" or "today", and is never decoration. | Looks are agreed before code is written. |
 | 32 | **Settings in one place.** Colours and similar settings live in one list I can edit myself, with no rebuild. | Small changes never need the agent. |
 | 33 | **Every reply opens with "what you need to do now"**, or "nothing needed from you". | I never have to ask "do you need anything from me?". |
 | 34 | **Short words are approvals.** "push", "merge", "ok" and "try again" mean go ahead with the step just proposed. | No second confirmation round. |

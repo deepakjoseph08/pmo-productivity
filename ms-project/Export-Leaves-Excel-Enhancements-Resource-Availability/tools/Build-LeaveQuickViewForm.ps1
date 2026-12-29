@@ -25,16 +25,16 @@ $code = Get-Content -Raw -Path $CodePath
 
 # Colours as Office stores them (R + G*256 + B*65536)
 function RGBc($r, $g, $b) { $r + 256 * $g + 65536 * $b }
-# Navy palette (user's choice, 10-Dec-2026). These colours only make the form look right in
+# Navy and red house palette (user's choice, 29-Dec-2026). These colours only make the form look right in
 # the VBA designer: at run time the window repaints itself from the COLOURS list at the top
 # of frmLeaveQuickView.code.vba (LoadColours / ApplyColours). Change colours THERE.
-$NAVY   = RGBc 31 58 95      # main colour: title, chosen tab, tab line, Export button
-$SLATE  = RGBc 74 106 138    # neighbour: column names, other tabs' text
-$MIST   = RGBc 228 235 242   # section headings
-$GOLD   = RGBc 201 151 59    # opposite colour: Today marker only
-$TABOFF = RGBc 184 199 214   # other tabs' outline
-$GRIDB  = RGBc 220 226 233   # table lines
-$GREYT  = RGBc 107 119 133   # subtitle and bottom line
+$NAVY   = RGBc 18 38 79      # main colour: title, chosen tab, tab line, Export button
+$SLATE  = RGBc 93 106 134    # neighbour: column names, other tabs' text
+$MIST   = RGBc 227 232 242   # section headings
+$RED    = RGBc 211 32 47     # Today marker only
+$TABOFF = RGBc 227 232 242   # other tabs' outline
+$GRIDB  = RGBc 227 232 242   # table lines
+$GREYT  = RGBc 93 106 134   # subtitle and bottom line
 $WHITE  = RGBc 255 255 255
 
 $pj = New-Object -ComObject MSProject.Application
@@ -72,7 +72,7 @@ try {
     [void](Add-Label 'lblSub' '' $L 36 $W 16 8 $false $GREYT $null)
 
     $y = 60
-    foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Fra = 'fraToday'; Mark = $GOLD; H = 106 },
+    foreach ($sec in @(@{ Hdr = 'lblTodayHdr'; Col = 'lblTodayCol'; Fra = 'fraToday'; Mark = $RED; H = 106 },
                        @{ Hdr = 'lblWeekHdr';  Col = 'lblWeekCol';  Fra = 'fraWeek';  Mark = $NAVY; H = 121; Tabs = $true })) {
         if ($sec.Tabs) {
             # Coming-up tabs as 3 labels (a TabStrip cannot be styled). Captions with counts
@@ -87,7 +87,7 @@ try {
             [void](Add-Label 'lblTabLine' '' $L $y $W 3 2 $false $NAVY $NAVY)
             $y += 3
         }
-        # Heading on mist, with a 4 pt marker on the left (gold = today, navy = coming up)
+        # Heading on mist, with a 4 pt marker on the left (red = today, navy = coming up)
         [void](Add-Label ($sec.Hdr + 'Mark') '' $L $y 4 20 2 $false $sec.Mark $sec.Mark)
         [void](Add-Label $sec.Hdr '' ($L + 4) $y ($W - 4) 20 10 $true $NAVY $MIST)
         $y += 22
