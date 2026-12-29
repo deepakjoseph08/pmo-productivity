@@ -2,99 +2,21 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("WiFi Tray")]
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 
 namespace WiFiTray
 {
-    internal sealed class Panel : Form
-    {
-        public readonly Dial Dial = new Dial();
-        public readonly Button TimerButton = new Button();
-        public readonly Button EnableButton = new Button();
-        public readonly Label Status = new Label();
-        public DateTime HiddenAtUtc = DateTime.MinValue;
-
-        public Panel()
-        {
-            Text = "WiFi Tray";
-            FormBorderStyle = FormBorderStyle.None;
-            StartPosition = FormStartPosition.Manual;
-            AutoScaleMode = AutoScaleMode.None;
-            ShowInTaskbar = false;
-            TopMost = true;
-            KeyPreview = true;
-            BackColor = Theme.Back;
-            Font = new Font("Segoe UI", 10);
-            ClientSize = new Size(Theme.Px(300), Theme.Px(424));
-
-            Dial.Location = new Point(Theme.Px(20), Theme.Px(14));
-            Place(Status, 280, 34);
-            Status.TextAlign = ContentAlignment.MiddleCenter;
-            Style(TimerButton, 320, Theme.Minutes, Color.FromArgb(14, 22, 38));
-            Style(EnableButton, 368, Theme.Track, Theme.Text);
-            EnableButton.Text = "Enable Wi-Fi";
-            Controls.AddRange(new Control[] { Dial, Status, TimerButton, EnableButton });
-        }
-
-        private static void Place(Control control, int top, int height)
-        {
-            control.SetBounds(Theme.Px(20), Theme.Px(top), Theme.Px(260), Theme.Px(height));
-        }
-
-        private static void Style(Button button, int top, Color back, Color fore)
-        {
-            Place(button, top, 40);
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderSize = 0;
-            button.BackColor = back;
-            button.ForeColor = fore;
-        }
-
-        public void SetStatus(string text, Color color)
-        {
-            Status.Text = text;
-            Status.ForeColor = color;
-        }
-
-        protected override void OnDeactivate(EventArgs e)
-        {
-            base.OnDeactivate(e);
-            HidePanel();
-        }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Escape) HidePanel();
-        }
-
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            // Alt+F4 hides the panel. Only Exit in the tray menu ends the app.
-            if (e.CloseReason == CloseReason.UserClosing)
-            {
-                e.Cancel = true;
-                HidePanel();
-            }
-            base.OnFormClosing(e);
-        }
-
-        private void HidePanel()
-        {
-            HiddenAtUtc = DateTime.UtcNow;
-            Hide();
-        }
-    }
-
     internal sealed class TrayApp : ApplicationContext
     {
         internal readonly Panel Panel = new Panel();
+        internal readonly HoverMenu Menu = new HoverMenu(Settings.Presets);
         internal readonly NotifyIcon Tray = new NotifyIcon();
         internal readonly Countdown Countdown = new Countdown();
 
@@ -107,10 +29,21 @@ namespace WiFiTray
         private int operationId;
         private int selectedSeconds = 5 * 60;
         private WifiState state = WifiState.Unknown;
+        private bool turningOn;
+        private bool statusIsError;
+
+        private readonly System.Windows.Forms.Timer hoverTimer = new System.Windows.Forms.Timer();
+        private Point iconPoint;
+        private DateTime? hoverStartUtc;
+        private DateTime? leftAtUtc;
+
+        internal string StatusText = "";
+        internal Action<string, string, ToolTipIcon> Notify;
 
         public TrayApp(IWifi wifi)
         {
             this.wifi = wifi;
+            Notify = delegate(string title, string text, ToolTipIcon kind) { Tray.ShowBalloonTip(10000, title, text, kind); };
             IntPtr handle = Panel.Handle; // Creates the window now, so background work can report back.
             ui = TaskScheduler.FromCurrentSynchronizationContext();
 
@@ -118,12 +51,23 @@ namespace WiFiTray
             Panel.Dial.ValueChanged += delegate { RefreshView(); };
             Panel.TimerButton.Click += delegate { ToggleTimer(); };
             Panel.EnableButton.Click += delegate { EnableWifi(); };
+            Menu.PresetChosen += delegate(int minutes) { StartTimer(minutes * 60); };
+            Menu.NowChosen += TurnOffNow;
+            Menu.CancelChosen += delegate { if (Countdown.Running) ToggleTimer(); };
+            Menu.EnableChosen += EnableWifi;
 
             menu.Items.Add("Open", null, delegate { ShowPanel(); });
             menu.Items.Add("Enable Wi-Fi", null, delegate { EnableWifi(); });
             menu.Items.Add("Exit", null, delegate { ExitThread(); });
             Tray.ContextMenuStrip = menu;
             Tray.MouseClick += OnTrayClick;
+            Tray.MouseDown += delegate { EndHover(); };
+            Tray.MouseMove += delegate { BeginHover(Cursor.Position, DateTime.UtcNow); hoverTimer.Start(); };
+            hoverTimer.Interval = 100;
+            hoverTimer.Tick += delegate
+            {
+                if (!HoverTick(Cursor.Position, DateTime.UtcNow)) hoverTimer.Stop();
+            };
 
             timer.Interval = 250;
             timer.Tick += delegate { Tick(DateTime.UtcNow); };
@@ -145,11 +89,69 @@ namespace WiFiTray
 
         internal void ShowPanel()
         {
-            Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Panel.Location = new Point(area.Right - Panel.Width - Theme.Px(12), area.Bottom - Panel.Height - Theme.Px(12));
+            EndHover();
+            Panel.MoveAbove(Cursor.Position);
             Panel.Show();
             Panel.Activate();
             ReadStateInBackground();
+        }
+
+        // Windows says when the pointer moves over the icon, but not when it leaves. So the icon's
+        // position is remembered, and HoverTick checks whether the pointer is still near it.
+        internal void BeginHover(Point pointer, DateTime nowUtc)
+        {
+            if (Panel.Visible || menu.Visible) return;
+            iconPoint = pointer;
+            if (!hoverStartUtc.HasValue) hoverStartUtc = nowUtc;
+        }
+
+        // Returns false once there is nothing left to watch.
+        internal bool HoverTick(Point pointer, DateTime nowUtc)
+        {
+            if (!hoverStartUtc.HasValue) return false;
+            int reach = Theme.Px(16);
+            bool inside = Math.Abs(pointer.X - iconPoint.X) <= reach && Math.Abs(pointer.Y - iconPoint.Y) <= reach;
+            if (!Menu.Visible)
+            {
+                if (!inside) { EndHover(); return false; }
+                if ((nowUtc - hoverStartUtc.Value).TotalMilliseconds < 250) return true;
+                RefreshView();
+                Menu.MoveAbove(iconPoint);
+                Menu.Show();
+                ReadStateInBackground();
+                return true;
+            }
+
+            if (inside || Menu.Bounds.Contains(pointer)) { leftAtUtc = null; return true; }
+            if (!leftAtUtc.HasValue) leftAtUtc = nowUtc;
+            // Long enough to cross the gap between the icon and the menu.
+            if ((nowUtc - leftAtUtc.Value).TotalMilliseconds < 600) return true;
+            EndHover();
+            return false;
+        }
+
+        private void EndHover()
+        {
+            hoverStartUtc = null;
+            leftAtUtc = null;
+            Menu.Hide();
+        }
+
+        internal void TurnOffNow()
+        {
+            CancelCountdown();
+            RunOperation(false);
+            RefreshView();
+        }
+
+        private void StartTimer(int seconds)
+        {
+            selectedSeconds = seconds;
+            Countdown.Start(TimeSpan.FromSeconds(seconds), DateTime.UtcNow);
+            Panel.Dial.TotalSeconds = seconds;
+            Panel.Dial.Locked = true;
+            ShowState();
+            RefreshView();
         }
 
         internal void ToggleTimer()
@@ -160,10 +162,7 @@ namespace WiFiTray
             }
             else if (Panel.Dial.TotalSeconds > 0)
             {
-                selectedSeconds = Panel.Dial.TotalSeconds;
-                Countdown.Start(TimeSpan.FromSeconds(selectedSeconds), DateTime.UtcNow);
-                Panel.Dial.Locked = true;
-                ShowState();
+                StartTimer(Panel.Dial.TotalSeconds);
             }
             RefreshView();
         }
@@ -191,7 +190,7 @@ namespace WiFiTray
             {
                 CancelCountdown();
                 if (WiFiTray.Countdown.ShouldDisableWhenLate(late.Value)) RunOperation(false);
-                else Tray.ShowBalloonTip(10000, "Wi-Fi left on", "The timer ended while the PC was asleep.", ToolTipIcon.Info);
+                else Notify("Wi-Fi left on", "The timer ended while the PC was asleep.", ToolTipIcon.Info);
             }
             else
             {
@@ -204,13 +203,15 @@ namespace WiFiTray
         private void RunOperation(bool enable)
         {
             int id = ++operationId;
-            Panel.SetStatus(enable ? "Turning Wi-Fi on..." : "Turning Wi-Fi off...", Theme.Warning);
+            turningOn = enable;
+            SetStatus(enable ? "Turning Wi-Fi on..." : "Turning Wi-Fi off...", false);
             lastOperation = lastOperation.ContinueWith(
                 delegate { wifi.SetEnabled(enable); }, TaskScheduler.Default);
             lastOperation.ContinueWith(delegate(Task done)
             {
                 if (done.IsFaulted) ReportError(enable, done.Exception.GetBaseException());
                 if (id != operationId) return;
+                turningOn = false;
                 if (!done.IsFaulted)
                 {
                     state = enable ? WifiState.On : WifiState.Off;
@@ -223,8 +224,8 @@ namespace WiFiTray
         private void ReportError(bool enable, Exception error)
         {
             string title = enable ? "Could not turn Wi-Fi on" : "Could not turn Wi-Fi off";
-            Panel.SetStatus(title + ": " + error.Message, Theme.Error);
-            Tray.ShowBalloonTip(10000, title, error.Message, ToolTipIcon.Error);
+            SetStatus(title + ": " + error.Message, true);
+            Notify(title, error.Message, ToolTipIcon.Error);
         }
 
         private void ReadStateInBackground()
@@ -238,7 +239,7 @@ namespace WiFiTray
                 if (error != null)
                 {
                     state = WifiState.Unknown;
-                    Panel.SetStatus(error.GetBaseException().Message, Theme.Error);
+                    SetStatus(error.GetBaseException().Message, true);
                 }
                 else
                 {
@@ -251,9 +252,15 @@ namespace WiFiTray
 
         private void ShowState()
         {
-            if (state == WifiState.On) Panel.SetStatus("Wi-Fi is on", Theme.Seconds);
-            else if (state == WifiState.Off) Panel.SetStatus("Wi-Fi is off", Theme.Muted);
-            else Panel.SetStatus("Checking Wi-Fi...", Theme.Muted);
+            if (state == WifiState.On) SetStatus("Wi-Fi is on", false);
+            else if (state == WifiState.Off) SetStatus("Wi-Fi is off", false);
+            else SetStatus("Checking Wi-Fi...", false);
+        }
+
+        private void SetStatus(string text, bool isError)
+        {
+            StatusText = text;
+            statusIsError = isError;
         }
 
         private void RefreshView()
@@ -261,13 +268,13 @@ namespace WiFiTray
             bool running = Countdown.Running;
             Panel.TimerButton.Text = running ? "Cancel timer" : "Start timer";
             Panel.TimerButton.Enabled = running || Panel.Dial.TotalSeconds > 0;
+            Panel.EnableButton.Text = Menu.EnableButton.Text = turningOn ? "Turning on..." : "Enable Wi-Fi";
 
-            string tip = "WiFi Tray - no timer running";
-            if (running) tip = "Wi-Fi off in " + WiFiTray.Countdown.Format(Panel.Dial.TotalSeconds);
-            else if (state == WifiState.Off) tip = "WiFi Tray - Wi-Fi is off";
-            if (Tray.Text != tip) Tray.Text = tip;
+            // The icon has no tooltip of its own, because it would cover the hover menu.
+            string heading = running ? "Wi-Fi goes off in" : StatusText == "Wi-Fi is on" ? "Turn Wi-Fi off in" : StatusText;
+            Menu.ShowView(running, heading, !running && statusIsError, Panel.Dial.TotalSeconds, selectedSeconds);
 
-            Color color = running ? Theme.Warning : state == WifiState.Off ? Theme.Muted : Theme.Seconds;
+            Color color = running ? Theme.Time : state == WifiState.Off ? Theme.Muted : Theme.Main;
             Icon icon = GetIcon(color);
             if (Tray.Icon != icon) Tray.Icon = icon;
         }
@@ -278,13 +285,19 @@ namespace WiFiTray
             if (icons.TryGetValue(color, out icon)) return icon;
             using (var bitmap = new Bitmap(32, 32))
             using (Graphics g = Graphics.FromImage(bitmap))
-            using (var pen = new Pen(color, 3.5f))
+            using (var pen = new Pen(Theme.Back, 3.5f))
             using (var brush = new SolidBrush(color))
+            using (var dot = new SolidBrush(Theme.Back))
+            using (var tile = new GraphicsPath())
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                foreach (Point corner in new[] { new Point(0, 0), new Point(17, 0), new Point(17, 17), new Point(0, 17) })
+                    tile.AddArc(corner.X, corner.Y, 14, 14, corner.X == 0 ? (corner.Y == 0 ? 180 : 90) : (corner.Y == 0 ? 270 : 0), 90);
+                tile.CloseFigure();
+                g.FillPath(brush, tile);
                 pen.StartCap = pen.EndCap = LineCap.Round;
-                foreach (int r in new[] { 8, 15, 22 }) g.DrawArc(pen, 16 - r, 27 - r, r * 2, r * 2, -132, 84);
-                g.FillEllipse(brush, 13, 24, 6, 6);
+                foreach (int r in new[] { 8, 15 }) g.DrawArc(pen, 16 - r, 24 - r, r * 2, r * 2, -132, 84);
+                g.FillEllipse(dot, 13, 21, 6, 6);
                 icon = Icon.FromHandle(bitmap.GetHicon());
             }
             icons.Add(color, icon); // Only three colours exist, so these live as long as the app.
@@ -294,6 +307,7 @@ namespace WiFiTray
         protected override void ExitThreadCore()
         {
             timer.Stop();
+            hoverTimer.Stop();
             Tray.Visible = false;
             Tray.Dispose();
             base.ExitThreadCore();
@@ -327,8 +341,11 @@ namespace WiFiTray
                 // by default, which would lose the icon if the app starts first at sign-in.
                 ChangeWindowMessageFilter(RegisterWindowMessage("TaskbarCreated"), 1);
 
+                List<string> problems = Settings.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.ini"));
                 bool simulate = Array.IndexOf(args, "--simulate") >= 0;
-                Application.Run(new TrayApp(simulate ? (IWifi)new SimulatedWifi() : new WmiWifi()));
+                var app = new TrayApp(simulate ? (IWifi)new SimulatedWifi() : new WmiWifi());
+                if (problems.Count > 0) app.Notify("Using built-in settings", string.Join("\n", problems), ToolTipIcon.Warning);
+                Application.Run(app);
             }
         }
     }

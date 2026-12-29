@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $taskName = 'WiFiTray'
 $target = Join-Path $env:ProgramFiles 'WiFiTray'
 $exe = Join-Path $target 'WiFiTray.exe'
+$settingsFile = Join-Path $target 'settings.ini'
 
 $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -36,6 +37,7 @@ try {
             Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
         }
         if (Test-Path $exe) { Remove-Item $exe }
+        if (Test-Path $settingsFile) { Remove-Item $settingsFile }
         if ((Test-Path $target) -and -not (Get-ChildItem $target)) { Remove-Item $target }
         exit 0
     }
@@ -44,6 +46,8 @@ try {
     # the EXE elevated: from a normal folder, any program could swap the file and gain admin.
     New-Item -ItemType Directory -Force $target | Out-Null
     Copy-Item (Join-Path $PSScriptRoot 'bin\WiFiTray.exe') $exe -Force
+    # An update keeps the settings already there, so your own changes are not lost.
+    if (-not (Test-Path $settingsFile)) { Copy-Item (Join-Path $PSScriptRoot 'settings.ini') $settingsFile }
 
     $action = New-ScheduledTaskAction -Execute $exe
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $UserSid

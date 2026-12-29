@@ -5,40 +5,22 @@ using System.Windows.Forms;
 
 namespace WiFiTray
 {
-    internal static class Theme
-    {
-        public static readonly Color Back = Color.FromArgb(28, 30, 36);
-        public static readonly Color Track = Color.FromArgb(52, 56, 66);
-        public static readonly Color Text = Color.FromArgb(240, 242, 246);
-        public static readonly Color Muted = Color.FromArgb(165, 171, 184);
-        public static readonly Color Minutes = Color.FromArgb(92, 156, 255);
-        public static readonly Color Seconds = Color.FromArgb(64, 208, 170);
-        public static readonly Color Warning = Color.FromArgb(255, 180, 70);
-        public static readonly Color Error = Color.FromArgb(255, 125, 125);
-
-        public static readonly float Scale = ReadScale();
-
-        public static int Px(float logical) { return (int)Math.Round(logical * Scale); }
-
-        private static float ReadScale()
-        {
-            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f;
-        }
-    }
-
-    // Two rings: outer = minutes, inner = seconds. Drag, scroll, or use the arrow keys.
+    // A clock face set by clicking. The numbers set the minutes or the seconds, whichever is red.
+    // Click the time in the middle to switch between them; - and + change it by 1.
     internal sealed class Dial : Control
     {
-        private enum Ring { None, Minutes, Seconds }
+        internal enum Target { None, Number, Minutes, Seconds, Less, More, Switch }
 
-        private const float MinuteRadius = 112;
-        private const float SecondRadius = 84;
-        private const float RingWidth = 14;
+        internal const int LogicalSize = 134;
+        private const float FaceRadius = 66;
+        private const float NumberRadius = 53;
+        private const float CentreRadius = 40;
 
         private int totalSeconds;
         private bool locked;
-        private Ring dragging = Ring.None;
-        private int dragPosition; // Where the pointer is; below 0 or above 59 once it passes an end.
+        private bool settingSeconds;
+        private Target hoverTarget = Target.None;
+        private int hoverNumber;
 
         public Dial()
         {
@@ -49,7 +31,7 @@ namespace WiFiTray
             AccessibleName = "Countdown dial";
             AccessibleDescription = "Up and Down change minutes. Left and Right change seconds.";
             AccessibleRole = AccessibleRole.Dial;
-            Size = new Size(Theme.Px(260), Theme.Px(260));
+            Size = new Size(Theme.Px(LogicalSize), Theme.Px(LogicalSize));
         }
 
         public event EventHandler ValueChanged;
@@ -68,79 +50,51 @@ namespace WiFiTray
             }
         }
 
-        // Locked while counting down: the rings then show the time left.
+        // Locked while counting down: the face then shows the time left.
         public bool Locked
         {
             get { return locked; }
-            set { locked = value; dragging = Ring.None; Invalidate(); }
+            set { locked = value; settingSeconds = false; hoverTarget = Target.None; Invalidate(); }
         }
 
-        // 0 is at the top and values run clockwise.
-        internal static int ValueFromPoint(float dx, float dy)
+        internal bool SettingSeconds { get { return settingSeconds; } }
+
+        // dx and dy are measured from the centre, before display scaling.
+        internal static Target TargetAt(float dx, float dy, out int number)
         {
-            double degrees = Math.Atan2(dx, -dy) * 180 / Math.PI;
-            if (degrees < 0) degrees += 360;
-            return (int)Math.Round(degrees / 6) % 60;
+            number = 0;
+            double distance = Math.Sqrt(dx * dx + dy * dy);
+            if (distance > FaceRadius) return Target.None;
+            if (distance > CentreRadius)
+            {
+                double degrees = Math.Atan2(dx, -dy) * 180 / Math.PI;
+                if (degrees < 0) degrees += 360;
+                number = (int)Math.Round(degrees / 30) % 12 * 5;
+                return Target.Number;
+            }
+            if (dy < 9) return dx < 0 ? Target.Minutes : Target.Seconds;
+            if (Math.Abs(dx) < 10) return Target.Switch;
+            return dx < 0 ? Target.Less : Target.More;
         }
 
-        private PointF Offset(Point p) { return new PointF(p.X - Width / 2f, p.Y - Height / 2f); }
-
-        private Ring RingAt(Point p)
+        private Target TargetAt(Point p, out int number)
         {
-            PointF o = Offset(p);
-            double distance = Math.Sqrt(o.X * o.X + o.Y * o.Y) / Theme.Scale;
-            if (distance > (MinuteRadius + SecondRadius) / 2) return Ring.Minutes;
-            return distance > SecondRadius - 18 ? Ring.Seconds : Ring.None;
+            return TargetAt((p.X - Width / 2f) / Theme.Scale, (p.Y - Height / 2f) / Theme.Scale, out number);
         }
 
-        private int GetPart(Ring ring) { return ring == Ring.Minutes ? totalSeconds / 60 : totalSeconds % 60; }
-
-        // Each ring stops at 0 and 59, like a kitchen timer.
-        private void SetPart(Ring ring, int value)
+        // Minutes and seconds each stop at 0 and 59, and never change each other.
+        private void SetPart(bool seconds, int value)
         {
             int stopped = Math.Max(0, Math.Min(59, value));
-            if (ring == Ring.Minutes) TotalSeconds = stopped * 60 + totalSeconds % 60;
-            if (ring == Ring.Seconds) TotalSeconds = totalSeconds / 60 * 60 + stopped;
+            TotalSeconds = seconds ? totalSeconds / 60 * 60 + stopped : stopped * 60 + totalSeconds % 60;
         }
 
-        private void Step(Ring ring, int change)
+        private void Step(bool seconds, int change)
         {
             if (locked) return;
-            SetPart(ring, GetPart(ring) + change);
-        }
-
-        private int ValueAt(Point p)
-        {
-            PointF o = Offset(p);
-            return ValueFromPoint(o.X, o.Y);
-        }
-
-        // The shorter way round from one position to a value: 59 to 0 is +1, not -59.
-        private static int ShortestMove(int from, int to)
-        {
-            int move = (to - from) % 60;
-            if (move > 30) move -= 60;
-            if (move < -30) move += 60;
-            return move;
-        }
-
-        private void StartDrag(Point p)
-        {
-            dragging = RingAt(p);
-            int value = ValueAt(p);
-            dragPosition = GetPart(dragging);
-            // A press on the handle picks it up. A press anywhere else on the ring jumps there.
-            if (Math.Abs(ShortestMove(dragPosition, value)) > 1) dragPosition = value;
-            DragTo(p);
-        }
-
-        private void DragTo(Point p)
-        {
-            dragPosition += ShortestMove(dragPosition, ValueAt(p));
-            // Forget full extra turns, so they never need unwinding.
-            if (dragPosition <= -60) dragPosition += 60;
-            if (dragPosition >= 119) dragPosition -= 60;
-            SetPart(dragging, dragPosition);
+            settingSeconds = seconds;
+            SetPart(seconds, (seconds ? totalSeconds % 60 : totalSeconds / 60) + change);
+            Invalidate();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -148,26 +102,47 @@ namespace WiFiTray
             base.OnMouseDown(e);
             Focus();
             if (locked || e.Button != MouseButtons.Left) return;
-            StartDrag(e.Location);
+            int number;
+            switch (TargetAt(e.Location, out number))
+            {
+                case Target.Number: SetPart(settingSeconds, number); break;
+                case Target.Minutes: settingSeconds = false; break;
+                case Target.Seconds: settingSeconds = true; break;
+                case Target.Switch: settingSeconds = !settingSeconds; break;
+                case Target.Less: Step(settingSeconds, -1); break;
+                case Target.More: Step(settingSeconds, 1); break;
+            }
+            Invalidate();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            Cursor = !locked && RingAt(e.Location) != Ring.None ? Cursors.Hand : Cursors.Default;
-            if (dragging != Ring.None) DragTo(e.Location);
+            int number;
+            Target target = TargetAt(e.Location, out number);
+            if (locked) target = Target.None;
+            SetHover(target, number);
         }
 
-        protected override void OnMouseUp(MouseEventArgs e)
+        protected override void OnMouseLeave(EventArgs e)
         {
-            base.OnMouseUp(e);
-            dragging = Ring.None;
+            base.OnMouseLeave(e);
+            SetHover(Target.None, 0);
+        }
+
+        private void SetHover(Target target, int number)
+        {
+            if (target == hoverTarget && number == hoverNumber) return;
+            hoverTarget = target;
+            hoverNumber = number;
+            Cursor = target == Target.None ? Cursors.Default : Cursors.Hand;
+            Invalidate();
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            Step(RingAt(e.Location), Math.Sign(e.Delta));
+            Step(settingSeconds, Math.Sign(e.Delta));
         }
 
         protected override bool IsInputKey(Keys keyData)
@@ -179,71 +154,104 @@ namespace WiFiTray
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Up) Step(Ring.Minutes, 1);
-            if (e.KeyCode == Keys.Down) Step(Ring.Minutes, -1);
-            if (e.KeyCode == Keys.Right) Step(Ring.Seconds, 1);
-            if (e.KeyCode == Keys.Left) Step(Ring.Seconds, -1);
+            if (e.KeyCode == Keys.Up) Step(false, 1);
+            if (e.KeyCode == Keys.Down) Step(false, -1);
+            if (e.KeyCode == Keys.Right) Step(true, 1);
+            if (e.KeyCode == Keys.Left) Step(true, -1);
         }
-
-        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
-        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            DrawRing(g, MinuteRadius, totalSeconds / 60, Theme.Minutes);
-            DrawRing(g, SecondRadius, totalSeconds % 60, Theme.Seconds);
+            FillCircle(g, 0, 0, FaceRadius, Theme.Soft);
+            if (locked) DrawTimeLeft(g);
+            else DrawNumbers(g);
+            FillCircle(g, 0, 0, CentreRadius, Theme.Back);
 
-            using (var big = new Font("Segoe UI Semibold", 27))
-            using (var small = new Font("Segoe UI", 8.5f))
+            string time = Countdown.Format(totalSeconds);
+            using (var big = new Font("Segoe UI Semibold", 17))
+            using (var small = new Font("Segoe UI", 7))
+            using (var sign = new Font("Segoe UI Semibold", 13))
             {
-                int mid = Height / 2;
-                DrawCentered(g, Countdown.Format(totalSeconds), big, Theme.Text, mid - Theme.Px(8));
                 if (locked)
                 {
-                    DrawCentered(g, "until Wi-Fi off", small, Theme.Muted, mid + Theme.Px(27));
+                    DrawText(g, time, big, Theme.Time, 0, -4);
+                    DrawText(g, "to go", small, Theme.Muted, 0, 17);
+                    return;
                 }
-                else
+                DrawTime(g, time, big);
+                DrawText(g, settingSeconds ? "sec" : "min", small, Theme.Muted, 0, 17);
+                DrawText(g, "\u2212", sign, hoverTarget == Target.Less ? Theme.Time : Theme.Main, -21, 16);
+                DrawText(g, "+", sign, hoverTarget == Target.More ? Theme.Time : Theme.Main, 21, 16);
+            }
+        }
+
+        private void DrawNumbers(Graphics g)
+        {
+            int value = settingSeconds ? totalSeconds % 60 : totalSeconds / 60;
+            using (var font = new Font("Segoe UI Semibold", 8))
+            {
+                if (hoverTarget == Target.Number) FillNumber(g, hoverNumber, 12, Theme.Back);
+                FillNumber(g, value, value % 5 == 0 ? 12 : 5, Theme.Time);
+                for (int number = 0; number < 60; number += 5)
                 {
-                    DrawCentered(g, "outer: minutes", small, Theme.Minutes, mid + Theme.Px(23));
-                    DrawCentered(g, "inner: seconds", small, Theme.Seconds, mid + Theme.Px(39));
+                    PointF at = OnFace(number);
+                    DrawText(g, number.ToString(), font, number == value ? Theme.Back : Theme.Main, at.X, at.Y);
                 }
             }
         }
 
-        private void DrawCentered(Graphics g, string text, Font font, Color color, int centerY)
+        // A full face is one hour.
+        private void DrawTimeLeft(Graphics g)
         {
-            var area = new Rectangle(0, centerY - Theme.Px(30), Width, Theme.Px(60));
+            if (totalSeconds == 0) return;
+            float r = FaceRadius * Theme.Scale;
+            using (var brush = new SolidBrush(Theme.Time))
+                g.FillPie(brush, Width / 2f - r, Height / 2f - r, r * 2, r * 2, -90, totalSeconds / 10f);
+        }
+
+        private void DrawTime(Graphics g, string time, Font font)
+        {
+            string minutes = time.Substring(0, 2), seconds = time.Substring(3);
+            float colon = TextWidth(g, ":", font);
+            float offset = (colon + TextWidth(g, "00", font)) / 2 / Theme.Scale;
+            DrawText(g, minutes, font, settingSeconds ? Theme.Main : Theme.Time, -offset, -4);
+            DrawText(g, ":", font, Theme.Main, 0, -5);
+            DrawText(g, seconds, font, settingSeconds ? Theme.Time : Theme.Main, offset, -4);
+        }
+
+        private static float TextWidth(Graphics g, string text, Font font)
+        {
+            return TextRenderer.MeasureText(g, text, font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        }
+
+        private static PointF OnFace(int value)
+        {
+            double angle = value * 6 * Math.PI / 180;
+            return new PointF(NumberRadius * (float)Math.Sin(angle), -NumberRadius * (float)Math.Cos(angle));
+        }
+
+        private void FillNumber(Graphics g, int value, float radius, Color color)
+        {
+            PointF at = OnFace(value);
+            FillCircle(g, at.X, at.Y, radius, color);
+        }
+
+        private void FillCircle(Graphics g, float dx, float dy, float radius, Color color)
+        {
+            float r = radius * Theme.Scale;
+            using (var brush = new SolidBrush(color))
+                g.FillEllipse(brush, Width / 2f + dx * Theme.Scale - r, Height / 2f + dy * Theme.Scale - r, r * 2, r * 2);
+        }
+
+        private void DrawText(Graphics g, string text, Font font, Color color, float dx, float dy)
+        {
+            int half = Theme.Px(40);
+            var area = new Rectangle((int)Math.Round(Width / 2f + dx * Theme.Scale) - half,
+                (int)Math.Round(Height / 2f + dy * Theme.Scale) - half, half * 2, half * 2);
             TextRenderer.DrawText(g, text, font, area, color,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        }
-
-        private void DrawRing(Graphics g, float logicalRadius, int value, Color color)
-        {
-            float r = logicalRadius * Theme.Scale;
-            float cx = Width / 2f;
-            float cy = Height / 2f;
-            var box = new RectangleF(cx - r, cy - r, r * 2, r * 2);
-            using (var track = new Pen(Theme.Track, RingWidth * Theme.Scale))
-            using (var arc = new Pen(color, RingWidth * Theme.Scale))
-            {
-                arc.StartCap = LineCap.Round;
-                g.DrawEllipse(track, box);
-                if (value > 0) g.DrawArc(arc, box, -90, value * 6);
-            }
-            if (locked) return;
-
-            double angle = value * 6 * Math.PI / 180;
-            float kx = cx + r * (float)Math.Sin(angle);
-            float ky = cy - r * (float)Math.Cos(angle);
-            float knob = 10 * Theme.Scale;
-            using (var fill = new SolidBrush(Focused ? Color.White : Theme.Text))
-            using (var edge = new Pen(color, 3 * Theme.Scale))
-            {
-                g.FillEllipse(fill, kx - knob, ky - knob, knob * 2, knob * 2);
-                g.DrawEllipse(edge, kx - knob, ky - knob, knob * 2, knob * 2);
-            }
         }
     }
 }
