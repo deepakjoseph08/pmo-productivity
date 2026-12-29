@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -182,7 +184,7 @@ namespace WiFiTray
             Check(GetForegroundWindow() != app.Menu.Handle, "hover: the menu does not take focus");
             Check(area.Contains(app.Menu.Bounds), "hover: the menu is fully on the screen");
             Check(app.Menu.PresetButtons.Count == 5 && app.Menu.NowButton.Visible && app.Menu.EnableButton.Visible
-                && !app.Menu.StopButton.Visible, "hover: shows five presets, Now and Enable");
+                && !app.Menu.StopButton.Visible && app.Menu.LeavesButton.Visible, "hover: shows five presets, Now, Enable and Who is on leave");
             Check(app.Menu.Heading.Text == "Turn Wi-Fi off in", "hover: heading when idle");
             Save(app.Menu, folder, "hover-idle.png");
             SaveIcon(app, folder, "icon-on.png");
@@ -251,6 +253,256 @@ namespace WiFiTray
             }
         }
 
+        private static readonly DateTime Tuesday = new DateTime(2026, 12, 29);
+
+        private static Leave L(string engineer, string name, int start, int finish, int back)
+        {
+            return new Leave
+            {
+                Engineer = engineer, Name = name, Start = Tuesday.AddDays(start), Finish = Tuesday.AddDays(finish),
+                BackOn = back == 0 ? (DateTime?)null : Tuesday.AddDays(back)
+            };
+        }
+
+        // Made-up people. Numbers are days from Tuesday 29-Dec-2026.
+        private static LeaveList SampleList(string file)
+        {
+            var list = new LeaveList { Engineers = 9, SourceFile = file, SourceSavedUtc = File.GetLastWriteTimeUtc(file), ReadAt = DateTime.Now };
+            list.Leaves.AddRange(new[]
+            {
+                L("Zed", "Year end leave", 0, 2, 3), L("QA_BEN", "DECEMBER_LEAVE_CONFIRMED_BY_MANAGER", -1, 0, 1),
+                L("Amy", "Annual leave", -8, 40, 41), L("Cat", "Ended yesterday", -3, -1, 0),
+                L("Dan", "Last day of two weeks", 13, 14, 15), L("Eve", "Starts tomorrow", 1, 1, 2),
+                L("Fay", "First day after", 14, 14, 15), L("Gus", "Last day of January", 33, 35, 36), L("Hal", "February", 34, 34, 35)
+            });
+            for (int i = 0; i < LeaveList.CalendarDays; i++)
+            {
+                DateTime day = Tuesday.AddDays(i);
+                if (day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday || i == 3) list.DaysOff.Add(day); // 3 = 1 January
+            }
+            return list;
+        }
+
+        // Contrast as the web accessibility rules (WCAG) measure it. Small text needs 4.5.
+        private static double Contrast(Color a, Color b)
+        {
+            Func<Color, double> light = delegate(Color c)
+            {
+                double[] p = new double[] { c.R, c.G, c.B }.Select(v => v / 255).Select(v => v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
+                return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+            };
+            return (Math.Max(light(a), light(b)) + 0.05) / (Math.Min(light(a), light(b)) + 0.05);
+        }
+
+        private static string Names(IEnumerable<Leave> leaves) { return string.Join(",", leaves.Select(l => l.Engineer)); }
+
+        private static void CheckLeaves(string folder)
+        {
+            string data = Path.Combine(folder, "leave-test");
+            if (Directory.Exists(data)) Directory.Delete(data, true);
+            Directory.CreateDirectory(data);
+            string file = Path.Combine(data, "Sample.mpp"), saved = Path.Combine(data, "leave-list.txt");
+            File.WriteAllText(file, "not a real project file");
+
+            LeaveList list = SampleList(file);
+            Check(Names(list.OnLeave(Tuesday)) == "Amy,QA_BEN,Zed", "leaves: today is sorted by name, ended leave is left out");
+            Check(Names(list.Starting(Tuesday, Tuesday.AddDays(13))) == "Eve,Dan", "leaves: coming up covers day 1 to day 13, by date");
+            Check(LeaveList.MonthViewEnd(new DateTime(2025, 12, 16)) == new DateTime(2025, 12, 31)
+                && LeaveList.MonthViewEnd(new DateTime(2025, 12, 17)) == new DateTime(2026, 1, 31)
+                && LeaveList.MonthViewEnd(new DateTime(2027, 1, 31)) == new DateTime(2027, 2, 28), "leaves: month end matches the macro's rule");
+
+            list.Leaves[0].Name = "Tab\tand\nline";
+            list.Save(saved);
+            LeaveList back = LeaveList.Load(saved);
+            Check(back != null && back.Leaves.Count == 9 && back.Engineers == 9 && back.Leaves[0].Name == "Tab and line"
+                && back.Leaves[1].Start == list.Leaves[1].Start && back.Leaves[3].BackOn == null
+                && back.Leaves[2].BackOn == list.Leaves[2].BackOn && back.DaysOff.SetEquals(list.DaysOff) && back.IsCurrent(file, list.SourceSavedUtc),
+                "leaves: the saved list reads back the same");
+            Check(!back.IsCurrent(file, list.SourceSavedUtc.AddSeconds(1)) && !back.IsCurrent(file + "x", list.SourceSavedUtc),
+                "leaves: a changed or different file counts as out of date");
+            back.ReadAt = DateTime.Now.AddDays(-301);
+            Check(!back.IsCurrent(file, list.SourceSavedUtc), "leaves: read again before the calendar runs out");
+            bool safe = true;
+            foreach (string bad in new[] { "", "nonsense", "leave-list-1\t1\t1\t1\tf\n", "leave-list-2\tx\t1\t1\tf\n", "leave-list-2\t1\t1\t1\tf\n2026-13-01", "leave-list-2\t1\t1\t1\tf\n\nAmy\tTrip\t2026-13-01\t\t" })
+            {
+                File.WriteAllText(saved, bad);
+                safe &= LeaveList.Load(saved) == null;
+            }
+            Check(safe && LeaveList.Load(saved + ".missing") == null, "leaves: a damaged or missing list is ignored");
+            File.Delete(saved);
+
+            var days = new DayScale(Tuesday, Tuesday.AddDays(13));
+            RectangleF all = days.Bar(list.Leaves[2], 0, 18), one = days.Bar(list.Leaves[5], 0, 18), column = days.Column(Tuesday.AddDays(1), 0, 18);
+            Check(all.Left >= DayScale.Left * Theme.Scale && all.Right <= (DayScale.Left + DayScale.Width) * Theme.Scale + 0.01f
+                && all.Width > 400 * Theme.Scale, "leaves: bars stay inside the window");
+            Check(one.Left > column.Left + 1 && one.Right < column.Right - 1, "leaves: a bar stops between its day lines");
+            Check(days.StartsBefore(list.Leaves[1]) && !days.EndsAfter(list.Leaves[1]) && days.StartsBefore(list.Leaves[2]) && days.EndsAfter(list.Leaves[2])
+                && !days.StartsBefore(list.Leaves[0]), "leaves: knows which leave goes on outside the window");
+            using (GraphicsPath flat = LeaveRows.BarShape(new RectangleF(0, 0, 60, 18), true, false))
+                Check(flat.IsVisible(1f, 1f) && !flat.IsVisible(59f, 1f), "leaves: flat end when it goes on, round end when it stops");
+            Check(Draw.Dates(L("A", "", -1, 2, 3)) == "28 to 31 Dec" && Draw.Dates(L("A", "", 2, 3, 6)) == "31 Dec to 01 Jan"
+                && Draw.Dates(L("A", "", 0, 0, 1)) == "29 Dec", "leaves: dates away are written out");
+            const string longName = "DECEMBER_LEAVE_CONFIRMED_BY_MANAGER";
+            List<string> wrapped = Draw.Wrap(longName, Draw.Small, Theme.Px(178)), unbroken = Draw.Wrap(new string('W', 60), Draw.Small, Theme.Px(178));
+            Check(wrapped.Count == 2 && string.Concat(wrapped) == longName && wrapped[0].EndsWith("_") && string.Concat(unbroken).Length == 60
+                && Draw.Wrap("", Draw.Small, 100).Count == 0, "leaves: a long name wraps and loses nothing");
+            list.Leaves.Add(L("Amy", "Second entry on the same days", 0, 0, 1));
+            Check(list.CountOut(Tuesday) == 3 && list.CountOut(Tuesday.AddDays(1)) == 3 && list.CountOut(Tuesday.AddDays(3)) == 1, "leaves: counts each person once a day");
+            list.Leaves.RemoveAt(list.Leaves.Count - 1);
+            Check(Contrast(Theme.Time, Draw.TodayShade) >= 4.5 && Contrast(Theme.Muted, Draw.DayOffShade) >= 4.5 && Contrast(Theme.Muted, Theme.Back) >= 4.5,
+                "leaves: dates are easy to read on their shading");
+            Check(Contrast(Draw.DayLine, Theme.Back) > 1.2 && Contrast(Draw.DayLine, Theme.Back) < 1.7 && Contrast(Draw.DayLine, Draw.DayOffShade) > 1.1,
+                "leaves: day lines are faint but visible");
+            CheckLeaveWindow(folder, data, file);
+            Directory.Delete(data, true);
+        }
+
+        private static void CheckLeaveWindow(string folder, string data, string file)
+        {
+            int reads = 0, exports = 0;
+            bool open = false, fail = false;
+            DateTime now = Tuesday;
+            Func<string, LeaveList> read = delegate(string f)
+            {
+                Thread.Sleep(300);
+                reads++;
+                if (fail) throw new InvalidOperationException("Test failure");
+                return SampleList(f);
+            };
+            Action<string> export = delegate(string f)
+            {
+                Thread.Sleep(300);
+                if (fail) throw new InvalidOperationException("Test failure");
+                if (f == file) exports++;
+            };
+            Func<LeaveWindow> create = delegate
+            {
+                return new LeaveWindow(data) { ExportFile = export, ReadFile = read, ProjectIsOpen = delegate { return open; }, Today = delegate { return now; } };
+            };
+
+            using (LeaveWindow window = create())
+            {
+                window.CheckFile();
+                Check(window.FileButton.Text == "Choose file" && reads == 0 && window.StatusText.StartsWith("Choose"), "window: first use asks for the file");
+                window.UseFile(file);
+                Check(window.Reading && !window.RefreshButton.Enabled, "window: reads the file straight away");
+                Check(PumpUntil(delegate { return !window.Reading; }, 5000) && window.StatusText.EndsWith("Up to date."), "window: says when it is up to date");
+                Check(Names(window.Rows.Shown) == "Amy,QA_BEN,Zed,Eve,Dan" && window.Rows.Lines.Last() == "Show 2 more, up to Sun 31 Jan",
+                    "window: two weeks, with a count of later leave");
+                window.Show();
+                Pump(200);
+                Save(window, folder, "leaves-two-weeks.png");
+                window.Activate();
+                window.Rows.Focus();
+                Check(window.Rows.SelectedText.StartsWith("Amy, Annual leave, 21 Dec to 07 Feb"), "keyboard: the list starts at the first person");
+                SendKey(window.Rows, Keys.Down);
+                Check(window.Rows.SelectedText.StartsWith("QA_BEN"), "keyboard: down goes to the next person");
+                Save(window, folder, "leaves-keyboard.png");
+                SendKey(window.Rows, Keys.End);
+                Check(window.Rows.SelectedText.StartsWith("Show 2 more"), "keyboard: End goes to the last choice");
+                SendKey(window.Rows, Keys.Up);
+                SendKey(window.Rows, Keys.Up);
+                SendKey(window.Rows, Keys.Up);
+                Check(window.Rows.SelectedText.StartsWith("Zed"), "keyboard: up skips the heading");
+                AccessibleObject rows = window.Rows.AccessibilityObject;
+                Check(rows.GetChildCount() == 7 && rows.GetChild(1).Name == "QA_BEN, DECEMBER_LEAVE_CONFIRMED_BY_MANAGER, 28 to 29 Dec, back Wed 30 Dec"
+                    && rows.GetFocused().Name.StartsWith("Zed"), "keyboard: screen readers get every row");
+                SendKey(window.Rows, Keys.End);
+                SendKey(window.Rows, Keys.Enter);
+                Check(window.Month.Chosen && window.Month.Text == "To 31 Jan", "keyboard: Enter opens the longer view");
+                window.TwoWeeks.PerformClick();
+                window.TwoWeeks.Focus();
+                window.Month.PerformClick();
+                Check(Names(window.Rows.Shown) == "Amy,QA_BEN,Zed,Eve,Dan,Fay,Gus", "window: the longer view adds later leave, up to the month end");
+                Save(window, folder, "leaves-month.png");
+                window.TwoWeeks.PerformClick();
+                Check(window.Rows.Shown.Count() == 5, "window: 2 weeks goes back");
+                window.CheckFile();
+                Check(!window.Reading && reads == 1, "window: an unchanged file is not read again");
+                window.ExportButton.PerformClick();
+                Check(window.Reading && !window.ExportButton.Enabled && !window.RefreshButton.Enabled, "export: starts once, other jobs wait");
+                PumpUntil(delegate { return !window.Reading; }, 5000);
+                window.CheckFile();
+                Check(exports == 1 && reads == 1 && window.StatusText.Contains("open in Excel"), "export: uses the chosen file and says it is done");
+                open = true;
+                window.Watch();
+                Check(!window.ExportButton.Enabled && !window.RefreshButton.Enabled && window.StatusText.Contains("Close MS Project"), "watch: Export and Refresh switch off when MS Project opens");
+                Save(window, folder, "leaves-project-open.png");
+                window.StartExport();
+                Check(!window.Reading && exports == 1 && window.StatusText.Contains("Close MS Project"), "export: never runs while MS Project is open");
+                open = false;
+                window.Watch();
+                Check(window.ExportButton.Enabled && window.RefreshButton.Enabled && window.StatusText.EndsWith("Up to date.") && reads == 1, "watch: they come back when it closes");
+                now = Tuesday.AddDays(1);
+                window.Watch();
+                Check(Names(window.Rows.Shown.Take(3)) == "Amy,Eve,Zed" && reads == 1, "watch: at midnight, today moves on by itself");
+                now = Tuesday;
+                window.Watch();
+                fail = true;
+                window.StartExport();
+                PumpUntil(delegate { return !window.Reading; }, 5000);
+                fail = false;
+                Check(window.StatusText.Contains("Test failure") && window.ExportButton.Enabled, "export: a failure is shown and can be tried again");
+            }
+
+            using (LeaveWindow window = create())
+            {
+                window.CheckFile();
+                Check(!window.Reading && window.FileButton.Text == "Open in MS Project" && window.Rows.Shown.Count() == 5
+                    && File.ReadAllText(Path.Combine(data, "leave-file.txt")) == file, "window: the next start remembers the file");
+            }
+
+            open = true;
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+            using (LeaveWindow window = create())
+            {
+                window.CheckFile();
+                Check(!window.Reading && reads == 1 && window.Rows.Shown.Count() == 5 && window.StatusText.Contains("Close MS Project"),
+                    "window: with MS Project open, shows the saved list and does not read");
+                open = false;
+                fail = true;
+                window.CheckFile();
+                PumpUntil(delegate { return !window.Reading; }, 5000);
+                Check(reads == 2 && window.StatusText.Contains("Test failure") && window.Rows.Shown.Count() == 5, "window: a failed read is shown and keeps the old list");
+                window.CheckFile();
+                Check(!window.Reading, "window: the same failure is not retried on its own");
+                fail = false;
+                window.StartReading();
+                window.Show();
+                Pump(50);
+                Save(window, folder, "leaves-reading.png");
+                window.Close();
+                Check(!window.IsDisposed && !window.Visible, "window: closing during a read waits for it, out of sight");
+                Check(PumpUntil(delegate { return window.IsDisposed; }, 5000) && reads == 3, "window: then it closes");
+            }
+
+            File.Delete(file);
+            using (LeaveWindow window = create())
+            {
+                window.CheckFile();
+                Check(window.StatusText.Contains("Cannot find Sample.mpp") && window.FileButton.Text == "Choose file", "window: a missing file can be chosen again");
+            }
+        }
+
+        private static void SendKey(Control control, Keys key)
+        {
+            SendMessage(control.Handle, 0x100, (IntPtr)(int)key, IntPtr.Zero); // WM_KEYDOWN
+        }
+
+        private static void CheckLeaveButton(TrayApp app, List<string> notices, RecordingWifi wifi)
+        {
+            int starts = 0;
+            wifi.Calls.Clear();
+            app.StartLeaves = delegate { starts++; };
+            app.Menu.LeavesButton.Press();
+            Check(PumpUntil(delegate { return starts == 1; }, 2000) && !app.Menu.Visible, "tray: Who is on leave starts the window and closes the menu");
+            app.StartLeaves = delegate { throw new InvalidOperationException("Test failure"); };
+            app.OpenLeaves();
+            Check(PumpUntil(delegate { return notices.Contains("Could not open the leave window"); }, 2000), "tray: a failure is reported");
+            Check(wifi.Calls.Count == 0 && !app.Countdown.Running, "tray: the leave button never touches Wi-Fi");
+            notices.Clear();
+        }
+
         private static void SaveIcon(TrayApp app, string folder, string name)
         {
             using (Bitmap bitmap = app.Tray.Icon.ToBitmap()) bitmap.Save(Path.Combine(folder, name));
@@ -272,6 +524,7 @@ namespace WiFiTray
             string folder = args[0];
 
             CheckSettings();
+            CheckLeaves(folder);
 
             var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             var countdown = new Countdown();
@@ -298,6 +551,7 @@ namespace WiFiTray
             Check(app.Panel.Width * app.Panel.Height * 4 <= Theme.Px(300) * Theme.Px(424) + 2000, "panel: 75% smaller than before");
             CheckDial(app.Panel.Dial);
             CheckHover(app, wifi, folder);
+            CheckLeaveButton(app, notices, wifi);
             wifi.Calls.Clear();
 
             app.Panel.Dial.TotalSeconds = 3;

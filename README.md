@@ -9,7 +9,7 @@ A collection of lightweight, practical VBA macros designed to eliminate repetiti
 | **Excel** | [`excel/FormatCustomDate.bas`](excel/FormatCustomDate.bas) | Applies `dd-mmm-yyyy ddd` date formatting to selected cells and enables AutoFilter on the active table. Packaged as a global `.xlam` add-in. |
 | **MS Project** | [`ms-project/ExportResourceLeaves.bas`](ms-project/ExportResourceLeaves.bas) | Extracts resource calendar leave exceptions from MS Project into a clean Excel report (with options for all leaves or specific year/month filters). |
 | **MS Project** | [`ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/`](ms-project/Export-Leaves-Excel-Enhancements-Resource-Availability/) | Enhanced leave export: working days lost per leave (respects the base calendar's weekends and public holidays) and a live **From / To month** resource-availability view in Excel 365. |
-| **Windows** | [`windows/wifi-tray/`](windows/wifi-tray/) | A tray app that turns Wi-Fi off when a countdown ends: hover for preset times and the time left, or click to set your own on a dial. |
+| **Windows** | [`windows/wifi-tray/`](windows/wifi-tray/) | A tray app that turns Wi-Fi off when a countdown ends: hover for preset times and the time left, or click to set your own on a dial. It also shows who is on leave, read from an MS Project resource file. |
 | **Claude skills** | [`skills/prj-ctrl/`](skills/prj-ctrl/) | The prj-ctrl series: six Claude skills for running a PMO project (meeting minutes, register notes, weekly risk review, pending list, risk summary, new-project setup). Real names swapped out. |
 | **Python** | [`tools/skill-publisher/`](tools/skill-publisher/) | Copies Claude skills into this repo with every sensitive name swapped out, and blocks the write and the commit if anything is left. |
 | **Playbook** | [`playbooks/agent-working-agreement/`](playbooks/agent-working-agreement/) | The 29 rules I give Claude (preferences, approvals, live-file checks, script placement) so agent hours go into work instead of re-explaining. |
@@ -197,7 +197,7 @@ Copies a Claude skill into this repo with real company, partner, product and peo
 
 Folder: [`windows/wifi-tray/`](windows/wifi-tray/)
 
-A small tray app that turns Wi-Fi off when a countdown ends. Hover over the icon to pick a preset time or see the time left, click it to set your own time on a dial, and choose **Enable Wi-Fi** to cancel the countdown and reconnect. It starts at sign-in and builds with the C# compiler that comes with Windows. Setup is in its [README](windows/wifi-tray/README.md).
+A small tray app that turns Wi-Fi off when a countdown ends. Hover over the icon to pick a preset time or see the time left, click it to set your own time on a dial, and choose **Enable Wi-Fi** to cancel the countdown and reconnect. **Who is on leave** opens a timeline of leave from your MS Project resource file. It starts at sign-in and builds with the C# compiler that comes with Windows. Setup is in its [README](windows/wifi-tray/README.md).
 
 ## Licence
 
