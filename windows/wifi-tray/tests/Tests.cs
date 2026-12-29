@@ -71,6 +71,69 @@ namespace WiFiTray
             SendMessage(dial.Handle, 0x202, IntPtr.Zero, to); // Left button up
         }
 
+        // Presses at the first dial value, moves through the rest, then lets go.
+        private static void DragThrough(Dial dial, int radius, params double[] values)
+        {
+            IntPtr at = IntPtr.Zero;
+            for (int i = 0; i < values.Length; i++)
+            {
+                double angle = values[i] * 6 * Math.PI / 180;
+                int x = dial.Width / 2 + (int)Math.Round(radius * Theme.Scale * Math.Sin(angle));
+                int y = dial.Height / 2 - (int)Math.Round(radius * Theme.Scale * Math.Cos(angle));
+                at = (IntPtr)(y << 16 | x);
+                SendMessage(dial.Handle, i == 0 ? 0x201 : 0x200, (IntPtr)1, at);
+            }
+            SendMessage(dial.Handle, 0x202, IntPtr.Zero, at);
+        }
+
+        private static void CheckStops(Dial dial)
+        {
+            const int minutes = 112, seconds = 84;
+
+            dial.TotalSeconds = 20 * 60 + 30;
+            DragThrough(dial, minutes, 20, 15);
+            Check(dial.TotalSeconds == 15 * 60 + 30, "stops: minutes still drag backwards");
+            DragThrough(dial, minutes, 15, 5, 55, 45);
+            Check(dial.TotalSeconds == 30, "stops: minutes stop at 0 going backwards");
+            DragThrough(dial, minutes, 0, 55, 45, 55, 5);
+            Check(dial.TotalSeconds == 5 * 60 + 30, "stops: dial follows the pointer when it comes back");
+            DragThrough(dial, minutes, 5, 30, 50, 5, 15);
+            Check(dial.TotalSeconds == 59 * 60 + 30, "stops: minutes stop at 59 going forwards");
+
+            dial.TotalSeconds = 10 * 60 + 5;
+            DragThrough(dial, seconds, 5, 55, 40);
+            Check(dial.TotalSeconds == 10 * 60, "stops: seconds stop at 0, minutes unchanged");
+            DragThrough(dial, seconds, 0, 25, 50, 5);
+            Check(dial.TotalSeconds == 10 * 60 + 59, "stops: seconds stop at 59, minutes unchanged");
+
+            dial.TotalSeconds = 0;
+            DragThrough(dial, minutes, 59.2);
+            Check(dial.TotalSeconds == 0, "stops: grabbing the handle at 0 off-centre keeps 0");
+            DragThrough(dial, minutes, 45);
+            Check(dial.TotalSeconds == 45 * 60, "stops: clicking elsewhere on a ring still jumps there");
+
+            dial.TotalSeconds = 0;
+            DragThrough(dial, minutes, 0, 55, 40, 20, 0, 45, 30, 10, 0, 55, 0, 10);
+            Check(dial.TotalSeconds == 10 * 60, "stops: extra turns past 0 do not need unwinding");
+
+            dial.TotalSeconds = 0;
+            SendMessage(dial.Handle, 0x100, (IntPtr)0x28, IntPtr.Zero); // Down arrow
+            SendMessage(dial.Handle, 0x100, (IntPtr)0x25, IntPtr.Zero); // Left arrow
+            Check(dial.TotalSeconds == 0, "stops: arrow keys stop at 0");
+            dial.TotalSeconds = 59 * 60 + 59;
+            SendMessage(dial.Handle, 0x100, (IntPtr)0x26, IntPtr.Zero); // Up arrow
+            SendMessage(dial.Handle, 0x100, (IntPtr)0x27, IntPtr.Zero); // Right arrow
+            Check(dial.TotalSeconds == 59 * 60 + 59, "stops: arrow keys stop at 59");
+
+            Point top = dial.PointToScreen(new Point(dial.Width / 2, Theme.Px(18)));
+            IntPtr screen = (IntPtr)(top.Y << 16 | (top.X & 0xFFFF));
+            SendMessage(dial.Handle, 0x20A, (IntPtr)(120 << 16), screen); // Wheel up
+            Check(dial.TotalSeconds == 59 * 60 + 59, "stops: scrolling stops at 59");
+            dial.TotalSeconds = 0;
+            SendMessage(dial.Handle, 0x20A, (IntPtr)(-120 << 16), screen); // Wheel down
+            Check(dial.TotalSeconds == 0, "stops: scrolling stops at 0");
+        }
+
         private static void Save(TrayApp app, string folder, string name)
         {
             using (var bitmap = new Bitmap(app.Panel.Width, app.Panel.Height))
@@ -116,6 +179,7 @@ namespace WiFiTray
             Check(app.Panel.Dial.TotalSeconds == 15 * 60, "dial: dragging the outer ring sets 15 minutes");
             Drag(app.Panel.Dial, 130, 46, 130, 214);
             Check(app.Panel.Dial.TotalSeconds == 15 * 60 + 30, "dial: dragging the inner ring sets 30 seconds");
+            CheckStops(app.Panel.Dial);
 
             app.Panel.Dial.TotalSeconds = 3;
             Click(app, app.Panel.TimerButton);

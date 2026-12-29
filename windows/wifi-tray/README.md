@@ -16,6 +16,7 @@ window: close it, and the countdown was gone.
 - **Hover** over the tray icon to see the time left.
 - **Click** it to open the panel. Drag the outer ring for minutes and the inner ring for seconds
   (or scroll over a ring, or use the arrow keys), then choose **Start timer**. The maximum is 59:59.
+  Both rings turn either way and stop at 0 and 59. They lock while the timer runs.
 - **Enable Wi-Fi** cancels this app's countdown, then turns Wi-Fi on.
   It cannot cancel a countdown running in a PowerShell window.
 - **Right-click** for Open, Enable Wi-Fi and Exit. Exiting drops the countdown and leaves Wi-Fi as it is.
@@ -38,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-- `build.ps1` also runs 32 checks. They never change the real Wi-Fi, but one reads it, so Wi-Fi must be on.
+- `build.ps1` also runs 45 checks. They never change the real Wi-Fi, but one reads it, so Wi-Fi must be on.
 - `install.ps1` asks for administrator approval once. After that, the app starts at every sign-in without a prompt.
 - To remove the app: `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall`
 
@@ -67,4 +68,5 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 ## Changelog
 
+- **1.0.1 (29-Dec-2026):** Both rings stop at 0 and 59. Before, dragging minutes back past 0 jumped to 59.
 - **1.0.0 (28-Dec-2026):** First version.
